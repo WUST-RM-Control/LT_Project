@@ -368,7 +368,7 @@ __weak void UI_Task(void *argument)
   osDelay(1000);
   for(;;)
   {
-    VOFA_JustFloat_Send(&huart1);
+    // VOFA_JustFloat_Send(&huart1);
     osDelay(5);
   }
   /* USER CODE END UI_Task */

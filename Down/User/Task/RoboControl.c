@@ -17,6 +17,7 @@
 #include "Aim.h"
 #include "Function.h"
 #include "SuperCap_Driver.h"
+#include "Chassis.h"
 
 /*===| 机器人整体状态数据结构体 |===*/
 RoboControl_StructTypeDef RoboControl_Struct;
@@ -27,6 +28,153 @@ PID_Struct_TypeDef RoboWz_PID_Struct;
 uint16_t Board_Commnuicate_Error_Ticker;
 uint8_t IF_Chassis_Online;
 
+extern float Tof_Displacement_M;//m
+// //开始跳跃距离
+// float Jump_Displacement_Set = 0.85f;
+// //距离太小,拒绝跳跃
+// float Jump_Displacement_Error = 0.35f;
+// //允许自动跳跃时间
+// float Jump_Displacement_OK_Tim = 0.0f;
+//0：正常跳跃
+//1：自动跳跃
+uint8_t Jump_Automatic = 0;
+
+//跳至最高点的时间T,可调整
+float Jump_to_High_Max_Time = 0.15;//s
+
+/*===| 自动跳跃:障碍距离估计参数 |===*/
+//ToF量测噪声方差(m²):模块自身约±2cm,叠加装配俯仰与地面不平整后取(0.1m)²
+#define Jump_Auto_KF_R				0.0100f
+//预测过程噪声方差(m²/周期):主要来自底盘速度误差与轮胎打滑,1kHz下取1e-4
+#define Jump_Auto_KF_Q				0.0001f
+//新息门限(m):|ToF补偿值-预测值|超过该值判为野值(没正对/不平整/无障碍物),本周期只预测不更新
+#define Jump_Auto_KF_Gate_M			0.40f
+//ToF量测延迟(s):量测值对应的是该延迟之前的位置,用当前底盘速度外推补偿到此刻
+float Jump_Auto_Tof_Delay_s = 0.05f;
+//可信测距范围(m):超出认为数据无效(无障碍物时ToF会出现极大或极小的值)
+#define Jump_Auto_Tof_Min_M			0.16f
+#define Jump_Auto_Tof_Max_M			3.00f
+//允许自动跳跃的底盘速度范围(m/s):速度太低越不过去,速度太高来不及起跳
+#define Jump_Auto_Speed_Min			0.40f
+#define Jump_Auto_Speed_Max			3.00f
+//连续无有效量测的时间上限(s):超过则认为距离估计已不可信,禁止跳跃
+#define Jump_Auto_Lost_Max_Tim		0.15f
+
+/**
+ * @brief 检查是否到达自动跳跃的距离阈值
+ * @note 只有Jump_Automatic=1时并且根据速度估计距离可成功跳跃障碍时可以返回1
+ * @note 原理：跳至最高点的时间T约为定值，那么距离障碍Chassis_Speed*T时跳跃，在跳跃的最高点正下方为障碍物(成功越过的概率最大)
+ * @note Tof_Displacement_M的数据变化存在延迟，在底盘速度大时，实际距离与Tof_Displacement_M不符
+ * @note 障碍距离由Tof_Displacement_M与底盘速度卡尔曼滤波得到
+ * @note 数据注意：低速或静止时Tof_Displacement_M可能可信，Tof_Displacement_M在不平整障碍物或没有正对时距离不准，没有障碍物时存在极大或极小的值情况
+ * @note 默认进入Jump_Automatic=1自动跳跃模式时Tof_Displacement_M测量的才是平整障碍物
+ * @note 距离估计:一维卡尔曼滤波,状态为障碍距离(沿车头为正),底盘速度作为预测输入
+ * @note 量测补偿:Tof 先按 Chassis_Speed*Jump_Auto_Tof_Delay_s 外推补偿数据延迟,再判断是否在可信范围内
+ * @note 野值处理:新息超过 Jump_Auto_KF_Gate_M 时只做预测不更新;连续无有效量测超过 Jump_Auto_Lost_Max_Tim 直接返回0
+ * @note 判据:估计距离 <= Chassis_Speed*Jump_to_High_Max_Time 时返回1,使跳跃最高点正好落在障碍上方
+ * 
+ * @param Chassis_Speed-----Chassis_Control_Struct.Chassis_Control.Chassis_Speed_Feedback
+ * 
+ * @return 1:允许跳跃
+ * @return 0:不允许跳跃
+ */
+/*===| 卡尔曼滤波状态:一维状态[障碍距离],底盘速度作为预测输入 |===*/
+uint8_t Kf_Init = 0;				//0:还没有可靠距离,需要一次有效量测来初始化
+float Obj_Dis_Est = 0.0f;		//障碍距离估计(m),沿车头方向为正
+float Obj_Dis_Var = 0.0f;		//距离估计方差(m²)
+float Obj_Dis_Lost_Tim = 0.0f;	//连续没有有效量测的累计时间(s)
+int8_t Jump_Automatic_Fun(float Chassis_Speed)
+{
+
+    float Dt = RoboControl_Struct.Dt;		//本周期采样时间(s),由Robo_Task统一更新
+    float Obj_Dis_Measure;					//本周期量测距离(m,已补偿ToF延迟)
+    float Obj_Dis_Predict;					//按底盘速度预测的距离(m)
+    float Obj_Dis_Innovation;				//新息(量测-预测)
+    float Obj_Dis_K;						//卡尔曼增益
+    uint8_t Measure_Valid;
+
+    /*===| 未开自动跳跃:清滤波状态,下次进入时用当时的量测重新初始化 |===*/
+    if(Jump_Automatic == 0)
+    {
+        Kf_Init = 0;
+        Obj_Dis_Lost_Tim = 0.0f;
+        return 0;
+    }
+
+    /*===| 采样周期无效(首帧/调试暂停):本周期不预测也不判断 |===*/
+    if(Dt <= 0.0f || Dt > 0.10f)
+    {
+        return 0;
+    }
+
+    /*===| 量测:先判断ToF是否在可信范围,再按底盘速度补偿量测延迟 |===*/
+    Measure_Valid = 1;
+    if(Tof_Displacement_M < Jump_Auto_Tof_Min_M || Tof_Displacement_M > Jump_Auto_Tof_Max_M)
+    {
+        Measure_Valid = 0;
+    }
+    Obj_Dis_Measure = Tof_Displacement_M - Chassis_Speed * Jump_Auto_Tof_Delay_s;
+
+    if(Kf_Init == 0)
+    {
+        /*===| 还没有可靠距离:等一次有效量测直接初始化 |===*/
+        if(Measure_Valid == 0)
+        {
+            return 0;
+        }
+        Obj_Dis_Est = Obj_Dis_Measure;
+        Obj_Dis_Var = Jump_Auto_KF_R;
+        Obj_Dis_Lost_Tim = 0.0f;
+        Kf_Init = 1;
+    }
+    else
+    {
+        /*===| 预测:障碍距离随接近速度线性减小 ===*/
+        Obj_Dis_Predict = Obj_Dis_Est - Chassis_Speed * Dt;
+        Obj_Dis_Var += Jump_Auto_KF_Q;
+
+        Obj_Dis_Innovation = Obj_Dis_Measure - Obj_Dis_Predict;
+        if(Obj_Dis_Innovation < 0.0f)
+        {
+            Obj_Dis_Innovation = -Obj_Dis_Innovation;
+        }
+
+        if(Measure_Valid == 1 && Obj_Dis_Innovation <= Jump_Auto_KF_Gate_M)
+        {
+            /*===| 量测可信:一维卡尔曼增益更新 ===*/
+            Obj_Dis_K = Obj_Dis_Var / (Obj_Dis_Var + Jump_Auto_KF_R);
+            Obj_Dis_Est = Obj_Dis_Predict + Obj_Dis_K * (Obj_Dis_Measure - Obj_Dis_Predict);
+            Obj_Dis_Var = (1.0f - Obj_Dis_K) * Obj_Dis_Var;
+            Obj_Dis_Lost_Tim = 0.0f;
+        }
+        else
+        {
+            /*===| 无数据或野值:只用预测,并累计失联时间 ===*/
+            Obj_Dis_Est = Obj_Dis_Predict;
+            Obj_Dis_Lost_Tim += Dt;
+        }
+    }
+
+    /*===| 长时间测不到可靠障碍:距离不可信,禁止跳跃 ===*/
+    if(Obj_Dis_Lost_Tim > Jump_Auto_Lost_Max_Tim)
+    {
+        return 0;
+    }
+
+    // VOFA_JustFloat_AddValue(1,Obj_Dis_Est);
+    /*===| 速度不在可跳范围:太低越不过去,太高来不及 ===*/
+    if(Chassis_Speed < Jump_Auto_Speed_Min || Chassis_Speed > Jump_Auto_Speed_Max)
+    {
+        return 0;
+    }
+
+    /*===| 起跳判据:距离 <= 速度*T,使最高点正好落在障碍上方;距离<=0说明已冲过头 ===*/
+    if(Obj_Dis_Est > 0.0f && Obj_Dis_Est <= Chassis_Speed * Jump_to_High_Max_Time)
+    {
+        return 1;
+    }
+    return 0;
+}
 
 void Robo_Task(void *argument)
 {
@@ -83,6 +231,18 @@ void Robo_Task(void *argument)
         if(RoboControl_Struct.Controler == Joystick)
         {
             RemoteControl_Float();
+            //自动跳
+            if(Jump_Automatic_Fun(Chassis_Control_Struct.Chassis_Control.Chassis_Speed_Feedback)
+            && Remote_Control_Struct.RC_Side < -0.7f
+            && Remote_Control_Struct.RC_Right_X > 0.8f && Remote_Control_Last_Struct.RC_Right_X > 0.8f)
+            {
+                if(RoboControl_Struct.Chassis_State == Chassis_FOLLOW)
+                {
+                    RoboControl_Struct.Chassis_State = Chassis_Jump;
+                    RoboControl_Struct.Chassis_Control_Flag.Chassis_Jump_FLag = 1;
+                    Jump_Automatic = 0;
+                }
+            }
             // if(Remote_Control_Struct.If_Remote_Data_New == 1 && Remote_Control_Last_Struct.If_Remote_Data_New == 1)
             if(Remote_Control_Struct.If_Remote_Data_New == 1)
             {
@@ -343,7 +503,7 @@ void RemoteControl_Bool(void)
             {
                 /*===| 开超电 |===*/
                 RoboControl_Struct.SuperCap_State = 0;
-                Buzzer_Set_SoundEffect(Buzzer_SoundEffect_SuperCap_OFF);
+                Buzzer_Set_SoundEffect(Buzzer_SoundEffect_SuperCap_ON);
             }
             /*===| 自定义功能-右摇杆向下 |===*/
             else if (Remote_Control_Struct.RC_Right_Y < -0.8f && Remote_Control_Last_Struct.RC_Right_Y > -0.8f)
@@ -359,7 +519,8 @@ void RemoteControl_Bool(void)
 			 /*===| 自定义功能-左摇杆向右 |===*/
             if(Remote_Control_Struct.RC_Left_X > 0.8f && Remote_Control_Last_Struct.RC_Left_X < 0.8f)
             {
-
+                Jump_Automatic = 1;
+				Buzzer_Set_SoundEffect(Buzzer_SoundEffect_SuperCap_OFF);
             }
             /*===| 自定义功能-左摇杆向左 |===*/
             else if (Remote_Control_Struct.RC_Left_X < -0.8f && Remote_Control_Last_Struct.RC_Left_X > -0.8f)
@@ -370,6 +531,8 @@ void RemoteControl_Bool(void)
                 RoboControl_Struct.Chassis_Control_Flag.Chassis_RESET_Slow_FLag = 0;
                 RoboControl_Struct.Chassis_Control_Flag.Off_ground_Flag = 0;
                 RoboControl_Struct.Chassis_Control_Flag.Up_Step_Flag = 0;
+                Jump_Automatic = 0;
+				Buzzer_Set_SoundEffect(Buzzer_SoundEffect_SystemStart);
             }
             /*===| 自定义功能-左摇杆向上 |===*/
             if      (Remote_Control_Struct.RC_Left_Y > 0.8f && Remote_Control_Last_Struct.RC_Left_Y < 0.8f)
@@ -387,15 +550,18 @@ void RemoteControl_Bool(void)
 				// Chassis_Control_Struct.Jump_Flag = 1;//机器人跳跃功能
                 if(RoboControl_Struct.Chassis_State == Chassis_FOLLOW)
                 {
-                    RoboControl_Struct.Chassis_State = Chassis_Jump;
-                    RoboControl_Struct.Chassis_Control_Flag.Chassis_Jump_FLag = 1;
+                    if(Jump_Automatic == 0)
+                    {
+                        RoboControl_Struct.Chassis_State = Chassis_Jump;
+                        RoboControl_Struct.Chassis_Control_Flag.Chassis_Jump_FLag = 1;
+                    }
                 }
             }
             /*===| 自定义功能-滑轮下滑 右摇杆向左 |===*/
             else if (Remote_Control_Struct.RC_Right_X < -0.8f && Remote_Control_Last_Struct.RC_Right_X > -0.8f)
             {
 				RoboControl_Struct.Chassis_Control_Flag.Up_Step_Flag = 1;//机器人上台阶磕碰检测标志位
-				Buzzer_Set_SoundEffect(Buzzer_SoundEffect_Aim_ON);
+                Buzzer_Set_SoundEffect(Buzzer_SoundEffect_Chassis_UpStep);
                 // RoboControl_Struct.Chassis_State = Chassis_FOLLOW;
                 // RoboControl_Struct.Chassis_Control_Flag.Chassis_Jump_FLag = 0;
             }
@@ -683,10 +849,10 @@ void Robo_Stop(void)
     RoboControl_Struct.Robo_Enable = 0;
 
     //0:缓失能，1:直接失能
-	if(Remote_Control_Struct.S2 == SW_Down)
+	if(Remote_Control_Struct.S2 == SW_Down && RoboControl_Struct.Chassis_State  != Chassis_OFF)
 	{
-	    // RoboControl_Struct.Chassis_State  = Chassis_OFF_Slow;
-	    RoboControl_Struct.Chassis_State  = Chassis_OFF;
+	    RoboControl_Struct.Chassis_State  = Chassis_OFF_Slow;
+	    // RoboControl_Struct.Chassis_State  = Chassis_OFF;
 	}
 	else
 	{
@@ -708,6 +874,12 @@ void Robo_Stop(void)
  */
 void Robo_Restart(void)
 {
+    //电压太小不允许重启
+    if(Joint_SuperCap_FeedBack_Data.SuperCap_V_x100<2300)
+    {
+        return;
+    }
+
 
 	RoboControl_Struct.Robo_Enable = 1;
 
@@ -715,6 +887,7 @@ void Robo_Restart(void)
 	if(Remote_Control_Struct.S2 == SW_Down)
 	{
 		RoboControl_Struct.Chassis_Control_Flag.Chassis_RESET_Slow_FLag = 1;
+        // Buzzer_Set_SoundEffect(Buzzer_SoundEffect_Chassis_Recover);
 	}
 	else
 	{

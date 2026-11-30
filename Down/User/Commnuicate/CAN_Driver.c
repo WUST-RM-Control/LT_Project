@@ -50,7 +50,8 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
     else if (hfdcan == &Chassis_JointMotor4_CAN && CAN_RX_ID == Chassis_JointMotor4_Feedback_ID) Motor_DM_Storage_Data(CAN_RX_Data1, &Motor.Joint4);
 
     /*===| 超电数据 |===*/  
-    else if (hfdcan == &SuperCap_CAN        && CAN_RX_ID == SuperCap_FeedBack_CAN_ID) SuperCap_Unpack_Data(CAN_RX_Data1);
+    else if (hfdcan == &Chassis_SuperCap_CAN    && CAN_RX_ID == SuperCap_FeedBack_CAN_ID) Chassis_SuperCap_Unpack_Data(CAN_RX_Data1);
+    else if (hfdcan == &Joint_SuperCap_CAN      && CAN_RX_ID == SuperCap_FeedBack_CAN_ID) Joint_SuperCap_Unpack_Data(CAN_RX_Data1);
 
     /*===| 双板通信数据(Up板 -> Down板) |===*/  
     else if (hfdcan == &hfdcan3             && CAN_RX_ID == 0x50) Chassis_Receive_Remote_Pack1(CAN_RX_Data1);

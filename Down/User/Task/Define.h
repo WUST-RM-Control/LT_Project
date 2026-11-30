@@ -31,7 +31,8 @@
 #define Chassis_JointMotor4_Feedback_ID			0x14    //右腿车尾电机
 
 /*===| 超电通信相关定义 |==*/
-    #define SuperCap_CAN                        hfdcan1     //hcan1
+    #define Chassis_SuperCap_CAN                hfdcan1     //底盘超级电容
+    #define Joint_SuperCap_CAN                  hfdcan2     //关节缓冲电容
     #define SuperCap_Control_CAN_ID             0x030     //超电控制CANID
     #define SuperCap_FeedBack_CAN_ID            0x031     //超电反馈CANID
     
@@ -110,12 +111,5 @@
  */
 #define INS_Data_Gimbal                 INS_Data_External
 #define INS_Data_Self                   INS_Data_Internal
-
-/*
- * @note 2. 运控结构体实例:
- * @note    Down 里叫 RoboControl_Struct,MC02 旧代码(Gimbal.c / UI_Task.c / SuperCap_Driver.c)
- * @note    里还叫 Robo。这里做别名,避免逐处修改 MC02 的旧文件。
- */
-#define Robo                            RoboControl_Struct
 
 #endif

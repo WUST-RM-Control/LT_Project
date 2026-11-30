@@ -25,15 +25,21 @@ typedef __PACKED_STRUCT
 } SuperCap_FeedBack_Data_StructTypedef;
 
 /*===| 超电控制数据结构体 |===*/
-extern SuperCap_Control_Data_StructTypedef SuperCap_Control_Data;
+extern SuperCap_Control_Data_StructTypedef Chassis_SuperCap_Control_Data;
 /*===| 超电反馈数据结构体 |===*/
-extern SuperCap_FeedBack_Data_StructTypedef SuperCap_FeedBack_Data;
+extern SuperCap_FeedBack_Data_StructTypedef Chassis_SuperCap_FeedBack_Data;
+/*===| 关节缓冲电容控制数据结构体 |===*/
+extern SuperCap_Control_Data_StructTypedef Joint_SuperCap_Control_Data;
+/*===| 关节缓冲电容反馈数据结构体 |===*/
+extern SuperCap_FeedBack_Data_StructTypedef Joint_SuperCap_FeedBack_Data;
 
-void SuperCap_Control(uint8_t IF_Enable);
+void Chassis_SuperCap_Send_Control_Data(void);
 
-void SuperCap_Send_Control_Data(void);
+void Chassis_SuperCap_Unpack_Data(uint8_t *Data);
 
-void SuperCap_Unpack_Data(uint8_t *Data);
+void Joint_SuperCap_Send_Control_Data(void);
+
+void Joint_SuperCap_Unpack_Data(uint8_t *Data);
   
 
 #endif

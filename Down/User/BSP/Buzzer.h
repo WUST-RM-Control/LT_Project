@@ -9,32 +9,16 @@
 /*===| 预设音效枚举定义 |===*/
 typedef enum
 {
-	Buzzer_SoundEffect_OFF = 0,
-    Buzzer_SoundEffect_SystemStart,
-    Buzzer_SoundEffect_SuperCap_ON,
-    Buzzer_SoundEffect_SuperCap_OFF,
-    Buzzer_SoundEffect_Aim_ON,
-    Buzzer_SoundEffect_Aim_OFF,
-    Buzzer_SoundEffect_Speed1,
-    Buzzer_SoundEffect_Speed2,
-    Buzzer_SoundEffect_Speed3,
-    Buzzer_SoundEffect_Speed4,
-    Buzzer_SoundEffect_Speed5,
-    Buzzer_SoundEffect_Shoot1,
-    Buzzer_SoundEffect_Shoot2,
-    Buzzer_SoundEffect_Shoot3,
-    Buzzer_SoundEffect_Shoot4,
-    Buzzer_SoundEffect_Shoot5,
-    Buzzer_SoundEffect_Shoot6,
-    Buzzer_SoundEffect_Shoot7,
-    Buzzer_SoundEffect_Shoot8,
-	  Buzzer_SoundEffect_Nav_On,
-	  Buzzer_SoundEffect_Nav_Off,
-		Buzzer_SoundEffect_Search_On,
-		Buzzer_SoundEffect_Search_Off,
-		Buzzer_SoundEffect_Fire_Auto_On,
-		Buzzer_SoundEffect_Fire_Auto_Off,
-		Buzzer_SoundEffect_Gimbal_Position_Change,
+    Buzzer_SoundEffect_OFF = 0,      //静音/空闲
+    Buzzer_SoundEffect_SystemStart = 1,  //上电初始化完成
+    Buzzer_SoundEffect_SuperCap_ON = 2,  //超电接入
+    Buzzer_SoundEffect_SuperCap_OFF = 3, //超电断开
+    Buzzer_SoundEffect_SuperCap_Undervoltage = 4, //超电电压过低
+    Buzzer_SoundEffect_Aim_ON = 5,  //进入自瞄
+    Buzzer_SoundEffect_Chassis_OFF_Slow = 6,//底盘缓失能
+    Buzzer_SoundEffect_Chassis_Recover = 7,//翻倒回正
+    Buzzer_SoundEffect_Chassis_UpStep = 8,//磕台阶
+    Buzzer_SoundEffect_Chassis_Flag_Reset = 9//清零标志位
 } Buzzer_SoundEffect_EnumTypedef;
 
 /*===| 蜂鸣器音调枚举定义 |===*/
@@ -54,5 +38,3 @@ void Buzzer_Set_SoundEffect(Buzzer_SoundEffect_EnumTypedef SoundEffect);
 void Buzzer_Set_Tone(Buzzer_Tone_EnumTypedef Tone);
 
 #endif
-
-

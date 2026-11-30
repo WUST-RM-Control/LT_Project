@@ -63,12 +63,12 @@ INS_Chassis_Data_StructTypedef INS_Chassis_Data;
  */
 #define INS_CHASSIS_MOUNT_ENABLE        (1)        // 1: 启用装配误差补偿, 0: 关闭
 #define INS_CHASSIS_MOUNT_PITCH_DEG     (+3.3660f)    // 车放平时 Pitch 的固定读数(度)
-#define INS_CHASSIS_MOUNT_ROLL_DEG      (+0.0f)    // 车放平时 Roll  的固定读数(度)
+#define INS_CHASSIS_MOUNT_ROLL_DEG      (-1.5f)    // 车放平时 Roll  的固定读数(度)
 // #define INS_CHASSIS_MOUNT_YAW_DEG       (+0.0f)    // 车头对准基准时 Yaw 的固定读数(度)
 
 /**
  * @brief  把角度折到 (-180, 180], 避免减掉偏置后越界
- * @param  Angle 待处理的角度(度)
+ * @param  Angle 待处理的角度(度) 
  * @retval 折叠后的角度(度)
  */
 static float INS_Chassis_Wrap_Angle(float Angle)

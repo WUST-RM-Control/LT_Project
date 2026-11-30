@@ -19,7 +19,7 @@
 float Gravity_Comp = 100.0f;
 float Soft_landing_Comp_F = 135.0f;//离地检测落地缓冲力(恒力):向下缓冲力:120N - 100N(原重力+PID限幅)= 35N
 
-static WheelLeg_Output_StructTypedef WheelLeg_Output_Struct;
+WheelLeg_Output_StructTypedef WheelLeg_Output_Struct;
 
 //按比例限幅一对关节电机力矩
 static void WheelLeg_Output_LimitPair(float *back_nm,float *front_nm,float limit_nm);
@@ -48,8 +48,8 @@ void WheelLeg_Output_Init(void)
 	PID_Init(&WheelLeg_Output_Struct.Leg_Left.Leg_Length_Speed_PID, 120.0f, 0.4f, 	0.0f, 	30.0f, 20.0f, 50.0f);
 	PID_Init(&WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID,120.0f, 0.4f, 	0.0f, 	30.0f, 20.0f, 50.0f);
     //Roll轴横滚角补偿PID
-	PID_Init(&WheelLeg_Output_Struct.Leg_Roll_PID,      15.0f, 0.0f, 500.0f, 0.0f, 0.0f, 50.0f);//Roll轴角速度°/s
-	PID_Init(&WheelLeg_Output_Struct.Leg_Roll_Speed_PID,2.0f, 0.0f, 0.0f, 1.0f, 0.0f, 80.0f);
+	PID_Init(&WheelLeg_Output_Struct.Leg_Roll_PID,      13.0f, 0.0f, 100.0f, 0.0f, 0.0f, 120.0f);//Roll轴角速度°/s
+	PID_Init(&WheelLeg_Output_Struct.Leg_Roll_Speed_PID, 2.0f, 0.0f, 0.0f, 1.0f, 0.0f, 150.0f);
 
     WheelLeg_Output_Motor_Send_Current(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
     osDelay(5);
@@ -300,22 +300,28 @@ int8_t WheelLeg_Output(Chassis_Control_StructTypedef *Chassis_Control)
     // VOFA_JustFloat_AddValue(12,WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Feedback);
     // VOFA_JustFloat_AddValue(13,WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Target);
 	
-//    VOFA_JustFloat_AddValue(4,WheelLeg_Output_Struct.Leg_Length_PID.Feedback);
-//    VOFA_JustFloat_AddValue(5,WheelLeg_Output_Struct.Leg_Length_PID.Target);
-//    VOFA_JustFloat_AddValue(6,WheelLeg_Output_Struct.Leg_Length_PID.Output);
-//    VOFA_JustFloat_AddValue(7,WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Feedback);
-//    VOFA_JustFloat_AddValue(8,WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Target);
-//    VOFA_JustFloat_AddValue(9,WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Output);
-//    VOFA_JustFloat_AddValue(10,Chassis_Control_Struct.Leg_Right.Length_Feedback);
-//	VOFA_JustFloat_AddValue(11,WheelLeg_Output_Struct.Leg_Left.Motor_Send_Torque);
-//	VOFA_JustFloat_AddValue(12,WheelLeg_Output_Struct.Leg_Right.Motor_Send_Torque);
-//    VOFA_JustFloat_AddValue(4,WheelLeg_Output_Struct.Leg_Length_PID.Feedback);
+    // VOFA_JustFloat_AddValue(4,WheelLeg_Output_Struct.Leg_Length_PID.Feedback);
+    // VOFA_JustFloat_AddValue(5,WheelLeg_Output_Struct.Leg_Length_PID.Target);
+    // VOFA_JustFloat_AddValue(6,WheelLeg_Output_Struct.Leg_Length_PID.Output);
+    // VOFA_JustFloat_AddValue(7,WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Feedback);
+    // VOFA_JustFloat_AddValue(8,WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Target);
+    // VOFA_JustFloat_AddValue(9,WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Output);
+    // VOFA_JustFloat_AddValue(10,Chassis_Control_Struct.Leg_Right.Length_Feedback);
+	// VOFA_JustFloat_AddValue(11,WheelLeg_Output_Struct.Leg_Left.Motor_Send_Torque);
+	// VOFA_JustFloat_AddValue(12,WheelLeg_Output_Struct.Leg_Right.Motor_Send_Torque);
+    // VOFA_JustFloat_AddValue(4,WheelLeg_Output_Struct.Leg_Length_PID.Feedback);
     // VOFA_JustFloat_AddValue(4,WheelLeg_Output_Struct.Leg_Left.Motor_Send_Torque13);
     // VOFA_JustFloat_AddValue(5,WheelLeg_Output_Struct.Leg_Left.Motor_Send_Torque24);
     // VOFA_JustFloat_AddValue(6,WheelLeg_Output_Struct.Leg_Left.Motor_Send_Torque);
     // VOFA_JustFloat_AddValue(7,WheelLeg_Output_Struct.Leg_Right.Motor_Send_Torque13);
     // VOFA_JustFloat_AddValue(8,WheelLeg_Output_Struct.Leg_Right.Motor_Send_Torque24);
     // VOFA_JustFloat_AddValue(9,WheelLeg_Output_Struct.Leg_Right.Motor_Send_Torque);
+    // VOFA_JustFloat_AddValue(1,WheelLeg_Output_Struct.Leg_Roll_PID.Feedback);
+    // VOFA_JustFloat_AddValue(2,WheelLeg_Output_Struct.Leg_Roll_PID.Target);
+    // VOFA_JustFloat_AddValue(3,WheelLeg_Output_Struct.Leg_Roll_PID.Output);
+    // VOFA_JustFloat_AddValue(4,WheelLeg_Output_Struct.Leg_Roll_Speed_PID.Feedback);
+    // VOFA_JustFloat_AddValue(5,WheelLeg_Output_Struct.Leg_Roll_Speed_PID.Target);
+    // VOFA_JustFloat_AddValue(6,WheelLeg_Output_Struct.Leg_Roll_Speed_PID.Output);
     //失能:关节电机和轮电机电流全部输出0
     if(Chassis_Control->Chassis_Control.Chassis_State == Chassis_OFF||Remote_Control_Struct.S2 == SW_Mid)
     {

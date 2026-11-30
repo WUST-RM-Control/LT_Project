@@ -200,6 +200,7 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 	//翻倒回正
 	if(Chassis_Return == Chassis_Recover)
 	{
+        //Buzzer_Set_SoundEffect(Buzzer_SoundEffect_Chassis_Recover);
 		//自由腿长
 		Chassis_Control->Chassis_Control.Leg_Length_Target = Chassis_Control->Chassis_Control.Leg_Length_Feebback;
 
@@ -251,6 +252,7 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 	//倒地缓自起(摆腿至90度)
 	else if(Chassis_Return == Chassis_RESET_Slow && Chassis_RESET_Slow_FLag_Return == 2)
 	{
+        //Buzzer_Set_SoundEffect(Buzzer_SoundEffect_Chassis_Recover);
 		//自由腿长
 		Chassis_Control->Chassis_Control.Leg_Length_Target = Chassis_Control->Chassis_Control.Leg_Length_Feebback;
 		
@@ -276,6 +278,7 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 	//倒地缓自起(收腿)
 	else if(Chassis_Return == Chassis_RESET_Slow&&Chassis_RESET_Slow_FLag_Return == 3)
 	{
+        //Buzzer_Set_SoundEffect(Buzzer_SoundEffect_Chassis_Recover);
 		/*===| 收腿阶段:总角度回零、腿长缓收至最短(速率与原来一致:90°/s、0.5m/s) |===*/
 		Acc_and_Dec(L_Total_End, &Chassis_Control->Leg_Left.Total_Angle_Target, Chassis_RESET_Slow_Second_Angle_Speed, Chassis_RESET_Slow_Second_Angle_Speed, Chassis_Control->Chassis_Dt);
 		Acc_and_Dec(R_Total_End, &Chassis_Control->Leg_Right.Total_Angle_Target, Chassis_RESET_Slow_Second_Angle_Speed, Chassis_RESET_Slow_Second_Angle_Speed, Chassis_Control->Chassis_Dt);
@@ -302,7 +305,7 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 	//检测意外翻倒计数器，单位:s
 	static float Chassis_Pitch_Error_Tim = 0.0f;
 	//翻倒检测
-	//Pitch：机体正置-25~25，翻倒：>100||<-100，其他区间：不稳定平衡姿态
+	//Pitch：机体正置-25~25，翻倒：>100||<-100，其他区间：不稳定姿态
 	if(Chassis_Return!=Chassis_Recover&&fabsf(Chassis_Control->Chassis_Control.Pitch)>100.0f)
 	{	
 		Chassis_Pitch_Error_Tim += Chassis_Control->Chassis_Dt;

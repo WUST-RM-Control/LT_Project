@@ -31,10 +31,12 @@ void Communicate_Task(void *argument)
 {
     for(;;)
     {
-		SuperCap_Send_Control_Data();
+		Joint_SuperCap_Send_Control_Data();
+		osDelay(1);
+		//Chassis_SuperCap_Send_Control_Data();
 		osDelay(1);
 		Chassis_Send_Referee_Unpack();
-		osDelay(2);
+		osDelay(1);
 		Chassis_Send_Func_Data();
 		osDelay(2);
     }  
