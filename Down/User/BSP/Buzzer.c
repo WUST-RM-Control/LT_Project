@@ -115,15 +115,12 @@ void Buzzer_Task(void)
                 Buzzer_Start();
                 Buzzer_Set_Tone(L4); osDelay(50);
                 Buzzer_Set_Tone(P);  osDelay(20);
-                for (uint8_t i = 0; i < 2; i++)
-                {
-                    Buzzer_Set_Tone(M5); osDelay(70);
-                    Buzzer_Set_Tone(P);  osDelay(30);
-                    Buzzer_Set_Tone(H1); osDelay(70);
-                    Buzzer_Set_Tone(P);  osDelay(30);
-                    Buzzer_Set_Tone(H4); osDelay(100);
-                    Buzzer_Set_Tone(P);  osDelay(70);
-                }
+                Buzzer_Set_Tone(M5); osDelay(70);
+                Buzzer_Set_Tone(P);  osDelay(30);
+                Buzzer_Set_Tone(H1); osDelay(70);
+                Buzzer_Set_Tone(P);  osDelay(30);
+                Buzzer_Set_Tone(H4); osDelay(100);
+                Buzzer_Set_Tone(P);  osDelay(70);
                 break;
             }
             case Buzzer_SoundEffect_Chassis_Flag_Reset:

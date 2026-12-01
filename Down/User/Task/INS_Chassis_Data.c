@@ -51,8 +51,8 @@ INS_Chassis_Data_StructTypedef INS_Chassis_Data;
  * @note   怎么标定(车静止, 底盘放在水平台上, 车头方向摆正):
  * @note     1. 读显示值 Pitch / Roll, 把读到的数原样填进下面两个宏(带正负号);
  * @note     2. 重烧后应读到 ≈0.0°;若反而变成两倍, 说明符号填反了, 取负即可;
- * @note     3. Yaw 没有绝对基准, 不对准也无所谓 —— 轮腿底盘不用绝对航向,
- * @note        只有 Yaw_Speed 参与运算, 所以 Yaw 偏置填 0 也可以。
+ * @note     3. Yaw 没有固定绝对基准,LQR进入时捕获当前连续航向作参考,
+ * @note        连续航向和角速度都参与控制,这里不额外扣除Yaw偏置。
  * 
  * @note   注意:
  * @note   这里只补偿"角度", 不动 Acceleration_Y/Z。1° 倾斜对水平加速度的影响
@@ -97,6 +97,8 @@ void INS_Chassis_Data_Update(void)
     INS_Chassis_Data.Pitch          = INS_CHASSIS_PITCH_SIGN     * INS.Pitch;
     INS_Chassis_Data.Roll           = INS_CHASSIS_ROLL_SIGN      * INS.Roll;
     INS_Chassis_Data.Yaw            = INS_CHASSIS_YAW_SIGN       * INS.Yaw;
+    INS_Chassis_Data.YawTotalAngle  = INS_CHASSIS_YAW_SIGN       * INS.YawTotalAngle;
+    INS_Chassis_Data.Pitch_dot      = INS_CHASSIS_PITCH_SIGN     * INS.Gyro[X] * Radain2Angle;
     INS_Chassis_Data.Yaw_Speed      = INS_CHASSIS_YAW_SPEED_SIGN * INS.Gyro[Z];
     INS_Chassis_Data.Roll_Speed     = INS_CHASSIS_Roll_SPEED_SIGN* INS.Gyro[Y]*Radain2Angle;
     INS_Chassis_Data.Acceleration_Y = INS_CHASSIS_ACC_Y_SIGN     * INS.MotionAccel_n[1];

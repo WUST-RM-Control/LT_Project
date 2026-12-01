@@ -108,6 +108,7 @@ typedef struct
 		float Pitch_Last;		//角度
 		float Yaw_Speed;		//弧度/s，俯视逆时针为正方向，用于转向和小陀螺
 								//INS.Gyro[Z]角速度，rad/s
+		float YawTotalAngle;	//总角度
 	//Chassis
 	float Vy_Target;	//前进为正方向
 	float Vy_Target_Last;	//前进为正方向

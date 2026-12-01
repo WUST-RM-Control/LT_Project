@@ -17,7 +17,7 @@
 //单腿的重力补偿100N
 //整机质量M*9.8,重约200N
 float Gravity_Comp = 100.0f;
-float Soft_landing_Comp_F = 135.0f;//离地检测落地缓冲力(恒力):向下缓冲力:120N - 100N(原重力+PID限幅)= 35N
+float Soft_landing_Comp_F = 160.0f;//离地检测落地缓冲力(恒力):向下缓冲力:120N - 100N(原重力+PID限幅)= 60N
 
 WheelLeg_Output_StructTypedef WheelLeg_Output_Struct;
 
@@ -192,7 +192,6 @@ int8_t WheelLeg_Output(Chassis_Control_StructTypedef *Chassis_Control)
         {
         case 0:
         case 1:
-        case 4:
         //正常
             Leg_Left_Link_F = Chassis_Control->Leg_Left.GasSpring_Output- WheelLeg_Output_Struct.Leg_Roll_Speed_PID.Output + Gravity_Comp 
                             + WheelLeg_Output_Struct.Leg_Left.Leg_Length_Speed_PID.Output * K_PID_Control_Weight;
@@ -230,9 +229,18 @@ int8_t WheelLeg_Output(Chassis_Control_StructTypedef *Chassis_Control)
             WheelLeg_Output_Struct.Leg_Left.Motor_Send_Torque = 0.0f;
             WheelLeg_Output_Struct.Leg_Right.Motor_Send_Torque = 0.0f;
             break;
-        // case 4:
-        // //落地缓冲(空中伸腿，落地缓冲)
-        //     break;
+        case 4:
+        //落地缓冲(空中伸腿，落地缓冲)
+            Leg_Left_Link_F = Chassis_Control->Leg_Left.GasSpring_Output + Soft_landing_Comp_F
+                            + WheelLeg_Output_Struct.Leg_Left.Leg_Length_Speed_PID.Output * K_PID_Control_Weight;
+            Leg_Right_Link_F= Chassis_Control->Leg_Right.GasSpring_Output + Soft_landing_Comp_F
+                            + WheelLeg_Output_Struct.Leg_Right.Leg_Length_Speed_PID.Output * K_PID_Control_Weight;
+            Leg_Left_Angle_Torque  = Chassis_Control->Leg_Left.LQR_Link_Torque_Target[1];
+            Leg_Right_Angle_Torque = Chassis_Control->Leg_Right.LQR_Link_Torque_Target[1];
+            
+            WheelLeg_Output_Struct.Leg_Left.Motor_Send_Torque = 0;
+            WheelLeg_Output_Struct.Leg_Right.Motor_Send_Torque = 0;
+            break;
         default:
             //错误不输出
             break;

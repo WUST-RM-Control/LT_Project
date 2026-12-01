@@ -51,6 +51,7 @@ const float Chassis_Jump_Fold_Tick   = 0.08f;
 const float Chassis_Jump_Air_Torque_K = 0.25f;
 
 //Chassis_Up_Step_Fun上台阶函数相关宏定义
+//腿摆角θ = 腿相对世界竖直的摆角(°),换算rad后对应十状态LQR的State[4]、State[6],双腿后摆θ为正
 //腿摆角θ = 腿相对世界竖直的摆角(°),与LQR状态量State[1]、State[7]一致,双腿后摆θ为正
 //磕碰检测阈值(需根据当前车辆LQR参数反映出的关节软硬实际调节)
 #define Chassis_Up_Step_Angle_Gate 			14.0f		//双腿摆角检测阈值(°)
@@ -73,7 +74,7 @@ const float Chassis_Jump_Air_Torque_K = 0.25f;
 #define Chassis_Detect_Wheel_Mass 			0.6f		//单个轮组质量(kg,600g)
 #define Chassis_Detect_Support_Force 		65.0f		//单腿离地检测支撑力阈值(N)
 //离地检测Z轴加速度阈值(m/s²),防止降腿时腿长PID输出打负向限幅导致的误判
-#define Chassis_Detect_Acceleration_Z 		(-5.0f)
+#define Chassis_Detect_Acceleration_Z 		(-7.0f)
 
 
 WheelLeg_Chassis_Off_ground_StructTypeDef WheelLeg_Chassis_Off_ground_Struct;
@@ -364,6 +365,7 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
  * @attention 仅在底盘平衡状态(Chassis_FOLLOW、Chassis_SPIN)下检测,跳跃、磕台阶、失能、倒地时不检测
  * 
  * @note 参数注意：
+ * @note 腿摆角θ取腿相对世界竖直的摆角(rad),与十状态LQR的State[4]、State[6]一致
  * @note 腿摆角θ取腿相对世界竖直的摆角(rad),与LQR状态量State[1]、State[7]一致
  * @note 沿杆的力伸腿方向为正方向,摆角力矩左(右)腿从左(右)看逆时针为正方向
  * @note Pitch范围:-180~180度,车水平正置时Pitch为0度(腿摆角计算与LQR一样带2.5°安装偏置)
@@ -390,36 +392,34 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
  *=========================================================================================*/
 int8_t Chassis_Off_Ground_Fun(Chassis_Control_StructTypedef *Chassis_Control_Struct)
 {
-    // VOFA_JustFloat_AddValue(0,Chassis_Control_Struct->Chassis_Control.Chassis_State);
-    // VOFA_JustFloat_AddValue(1,Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag);
-    // VOFA_JustFloat_AddValue(2,WheelLeg_Chassis_Off_ground_Struct.Leg_Left_Support_Force);
-    // VOFA_JustFloat_AddValue(3,WheelLeg_Chassis_Off_ground_Struct.Leg_Right_Support_Force);
-    // VOFA_JustFloat_AddValue(4,Chassis_Control_Struct->Chassis_Control.Acceleration_Z);
-    // VOFA_JustFloat_AddValue(5,Chassis_Control_Struct->Leg_Left.Length_Feedback);
-    // VOFA_JustFloat_AddValue(6,Chassis_Control_Struct->Leg_Right.Length_Feedback);
-    // VOFA_JustFloat_AddValue(7,Chassis_Control_Struct->Chassis_Control.Leg_Length_Target);
+    static uint8_t Off_ground_Flag_Last = 0;
     /*===| 上台阶过程中不检测离地:磕台阶时双腿会大幅后摆,避免误判为离地(同时清掉旧标志位) |===*/
     /*===| 非平衡状态不检测:清除标志位 |===*/
     if(Chassis_Control_Struct->Chassis_Control.Chassis_State != Chassis_FOLLOW
     && Chassis_Control_Struct->Chassis_Control.Chassis_State != Chassis_SPIN
-    && Chassis_Control_Struct->WheelLeg_Control_Flag.Up_Step_Flag != 0)
+    && Chassis_Control_Struct->WheelLeg_Control_Flag.Up_Step_Flag != 0
+    && Chassis_Control_Struct->WheelLeg_Control_Flag.Chassis_Jump_FLag != 0)
     {
         WheelLeg_Chassis_Off_ground_Struct.Leg_Left_Off_ground  = 0;
         WheelLeg_Chassis_Off_ground_Struct.Leg_Right_Off_ground = 0;
-        Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag      = 0;
+        Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag = 0;
         return 0;
     }
 
+    if(Off_ground_Flag_Last==0&&WheelLeg_Chassis_Off_ground_Struct.Leg_Left_Off_ground==1)
+    {
+        Off_ground_Flag_Last = 1;
+        WheelLeg_Chassis_Off_ground_Struct.Leg_Length_Target_End = Chassis_Control_Struct->Chassis_Control.Leg_Length_Target;
+    }
+    
     /*===| 腿相对世界竖直的摆角(rad),与LQR状态量State[1]、State[7]保持一致 |===*/
     const float L_theta = ( Chassis_Control_Struct->Leg_Left.Angle_Feedback  - (Chassis_Control_Struct->Chassis_Control.Pitch))*Angle2Radain;
     const float R_theta = (-Chassis_Control_Struct->Leg_Right.Angle_Feedback - (Chassis_Control_Struct->Chassis_Control.Pitch))*Angle2Radain;
 
-    /*===| 沿杆力、摆角力矩在竖直方向的投影,加上轮组重力得到支撑力(N) |===*/
-    WheelLeg_Chassis_Off_ground_Struct.Leg_Left_Support_Force = Chassis_Detect_Wheel_Mass*9.8f
-                                                              + Chassis_Control_Struct->Leg_Left.Link_Output*arm_cos_f32(L_theta)
+    /*===| 沿杆力、摆角力矩在竖直方向的投影,得到支撑力(N) |===*/
+    WheelLeg_Chassis_Off_ground_Struct.Leg_Left_Support_Force = Chassis_Control_Struct->Leg_Left.Link_Output*arm_cos_f32(L_theta)
                                                               + Chassis_Control_Struct->Leg_Left.Torque_Output*arm_sin_f32(L_theta)/Chassis_Control_Struct->Leg_Left.Length_Feedback;
-    WheelLeg_Chassis_Off_ground_Struct.Leg_Right_Support_Force = Chassis_Detect_Wheel_Mass*9.8f
-                                                               + Chassis_Control_Struct->Leg_Right.Link_Output*arm_cos_f32(R_theta)
+    WheelLeg_Chassis_Off_ground_Struct.Leg_Right_Support_Force = Chassis_Control_Struct->Leg_Right.Link_Output*arm_cos_f32(R_theta)
                                                                + Chassis_Control_Struct->Leg_Right.Torque_Output*arm_sin_f32(R_theta)/Chassis_Control_Struct->Leg_Right.Length_Feedback;
 
     /*===| 记录支撑力,单腿支撑力低于阈值则判定该腿离地 |===*/
@@ -428,18 +428,17 @@ int8_t Chassis_Off_Ground_Fun(Chassis_Control_StructTypedef *Chassis_Control_Str
 
     /*===| 两腿同时离地且Z轴加速度达标才判定底盘离地 |===*/
     if(WheelLeg_Chassis_Off_ground_Struct.Leg_Left_Off_ground== 1
-    && WheelLeg_Chassis_Off_ground_Struct.Leg_Right_Off_ground == 1)
+    && WheelLeg_Chassis_Off_ground_Struct.Leg_Right_Off_ground == 1
+    &&Chassis_Control_Struct->Chassis_Control.Acceleration_Z < Chassis_Detect_Acceleration_Z
+    &&WheelLeg_Chassis_Off_ground_Struct.Cooldown_Time == 0.0f)
     {
-        //特殊处理:防止降腿达到负向输出限幅导致误判离地,标志位保持到两腿重新触地
-        if(Chassis_Control_Struct->Chassis_Control.Acceleration_Z < Chassis_Detect_Acceleration_Z)
-        {
-            Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag = 1;
-            // Chassis_Control_Struct->Chassis_Control.Chassis_State = Chassis_Off_ground;
-        }
+        Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag = 1;
     }
     else
     {
        Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag = 0;
+       WheelLeg_Chassis_Off_ground_Struct.Cooldown_Time -=Chassis_Control_Struct->Chassis_Dt;
+       if(WheelLeg_Chassis_Off_ground_Struct.Cooldown_Time<0.0f) WheelLeg_Chassis_Off_ground_Struct.Cooldown_Time = 0.0f;
     }
 
     return Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag ? -1 : 1;
@@ -638,7 +637,7 @@ int8_t Chassis_Jump_Fun(Chassis_Control_StructTypedef *Chassis_Control_Struct)
         }
     }
     /*===| 子状态4:落地缓冲 |===*/
-    //由离地检测执行
+    //与离地检测一致，但有离地检查冷却
     else if(Chassis_Control_Struct->WheelLeg_Control_Flag.Chassis_Jump_FLag == 4&&Chassis_Control_Struct->Chassis_Control.Chassis_State == Chassis_Jump)
     {
         Jump_state_change_Tim = 0.0f;
@@ -656,6 +655,7 @@ int8_t Chassis_Jump_Fun(Chassis_Control_StructTypedef *Chassis_Control_Struct)
         Chassis_Control_Struct->Chassis_Control.Chassis_State = Chassis_FOLLOW;
         Chassis_Control_Struct->WheelLeg_Control_Flag.Chassis_Jump_FLag = 0;
         Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag = 1;
+        WheelLeg_Chassis_Off_ground_Struct.Cooldown_Time = 1.0f;
     }
 	/*===| 子状态0:跳跃完成回到Chassis_FOLLOW或Chassis_Jump_FLag=0 |===*/
 
@@ -670,6 +670,7 @@ int8_t Chassis_Jump_Fun(Chassis_Control_StructTypedef *Chassis_Control_Struct)
  * @attention 必须在WheelLeg_LQR_Output之后、WheelLeg_Output之前调用,否则目标会被覆盖或本周期不生效
  * 
  * @note 参数注意：
+ * @note 腿摆角θ = 腿相对世界竖直的摆角(°),换算rad后对应十状态LQR的State[4]、State[6],双腿后摆θ为正
  * @note 腿摆角θ = 腿相对世界竖直的摆角(°),与LQR状态量State[1]、State[7]一致,双腿后摆θ为正
  * @note 摆角力矩左(右)腿从左(右)看逆时针为正方向,与LQR_Link_Torque_Target[1]同号
  * 
@@ -754,6 +755,7 @@ int8_t Chassis_Up_Step_Fun(Chassis_Control_StructTypedef *Chassis_Control_Struct
         return 0;
     }
 
+    /*===| 左腿世界摆角/角速度换算rad/rad/s后对应十状态LQR的State[4]、State[5] |===*/
     /*===| 腿相对世界竖直的摆角(°)与摆角速度(rad/s),与LQR状态量State[1]、State[2]一致 |===*/
     // const float L_theta = Chassis_Control_Struct->Leg_Left.Angle_Feedback;
     // const float R_theta =-Chassis_Control_Struct->Leg_Right.Angle_Feedback;

@@ -532,7 +532,7 @@ void RemoteControl_Bool(void)
                 RoboControl_Struct.Chassis_Control_Flag.Off_ground_Flag = 0;
                 RoboControl_Struct.Chassis_Control_Flag.Up_Step_Flag = 0;
                 Jump_Automatic = 0;
-				Buzzer_Set_SoundEffect(Buzzer_SoundEffect_SystemStart);
+				Buzzer_Set_SoundEffect(Buzzer_SoundEffect_Chassis_Flag_Reset);
             }
             /*===| 自定义功能-左摇杆向上 |===*/
             if      (Remote_Control_Struct.RC_Left_Y > 0.8f && Remote_Control_Last_Struct.RC_Left_Y < 0.8f)

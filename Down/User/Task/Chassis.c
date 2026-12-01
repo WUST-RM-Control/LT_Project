@@ -213,11 +213,12 @@ void Get_Control_Data(Chassis_Control_StructTypedef *Chassis_Control_Struct)
     Chassis_Control_Struct->Chassis_Control.Acceleration_Y = INS_Chassis_Data.Acceleration_Y;
     Chassis_Control_Struct->Chassis_Control.Pitch_Last  = Chassis_Control_Struct->Chassis_Control.Pitch;
     Chassis_Control_Struct->Chassis_Control.Pitch       = INS_Chassis_Data.Pitch;
-    Chassis_Control_Struct->Chassis_Control.Pitch_dot   = (Chassis_Control_Struct->Chassis_Control.Pitch-Chassis_Control_Struct->Chassis_Control.Pitch_Last)/Chassis_Control_Struct->Chassis_Dt;
+    Chassis_Control_Struct->Chassis_Control.Pitch_dot   = INS_Chassis_Data.Pitch_dot;
     Chassis_Control_Struct->Chassis_Control.Roll_Last  = Chassis_Control_Struct->Chassis_Control.Roll;
     Chassis_Control_Struct->Chassis_Control.Roll       = INS_Chassis_Data.Roll;
     Chassis_Control_Struct->Chassis_Control.Roll_dot   = INS_Chassis_Data.Roll_Speed;
     Chassis_Control_Struct->Chassis_Control.Yaw_Speed   = INS_Chassis_Data.Yaw_Speed;
+    Chassis_Control_Struct->Chassis_Control.YawTotalAngle   = INS_Chassis_Data.YawTotalAngle;
 }
 
 

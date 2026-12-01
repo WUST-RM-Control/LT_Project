@@ -46,6 +46,10 @@
     #define Motor_2006_Reduction                36.0f
 
 /*===| 底盘相关参数定义 |===*/
+
+    //LQR参数
+    #define SJ_or_Zzz_LQR 0
+
     #define Chassis_Wheel_Radius                0.06f   //轮半径
     #define Chassis_RPM_to_m_s                  2.0f*PI*Chassis_Wheel_Radius/(60.0f*Motor_3508_Reduction)  //底盘RPM转换成m/s的系数
     #define Robo_Vy_MaxSpeed                    4.0f     //机器最大Y速度
@@ -53,12 +57,17 @@
     #define Robo_Vx_MaxSpeed_SPIN               1.0f     //机器最大X速度
     #define Robo_Vy_MaxSpeed_SPIN               1.0f     //机器最大Y速度	
     #define Robo_Wz_MaxSpeed                    12.0f    //机器最大Z速度				
-	
-	#define Chassis_Acc                         15.0f     //底盘加速度
+#if (SJ_or_Zzz_LQR)
+	#define Chassis_Acc                         3.0f     //底盘加速度
+	#define Chassis_Dec                         3.0f     //底盘加速度
+	#define Chassis_Acc_SPIN                    3.0f     //底盘加速度
+    #define Chassis_Slow                        3.0f    //底盘减速度
+#else
+    #define Chassis_Acc                         15.0f     //底盘加速度
 	#define Chassis_Dec                         15.0f     //底盘加速度
 	#define Chassis_Acc_SPIN                    5.0f     //底盘加速度
     #define Chassis_Slow                        15.0f    //底盘减速度
-
+#endif
 	/*===| 实际力矩(Nm)=发送的力矩电流整数 * (20/16384) * 3508屁股力矩常数(0.01562Nm/A) * 减速比 |===*/  
 	#define Current2Torque 					   3.186647037e-4f	//    (20/16384)              *    (0.3)    / (3591/187)  *  (16.71)
 	#define Torque2Current 					   3.138094644e+3f  //电调最大持续电流/输出限幅      转矩系数   19.2减速比    16.71减速比
@@ -81,8 +90,11 @@
 
 /*===| 底盘计算参数定义 |===*/
     #define Leg_Length_Min  0.15f
+#if (SJ_or_Zzz_LQR)
+    #define Leg_Length_Max  0.34f // 与移植的十状态LQR拟合上限一致
+#else
     #define Leg_Length_Max  0.366f
-
+#endif
 //	#define 	PI   3.14159265359f
 	#define 	Angle2Radain	 0.0174533f //角度to弧度(PI/180)
     #define	    Radain2Angle	 57.29578f  //弧度to角度(180/PI)

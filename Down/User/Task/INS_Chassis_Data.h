@@ -28,8 +28,10 @@
 typedef struct
 {
     float Pitch;            // (°)     车身俯仰角, 车头(前)抬起为正
+    float Pitch_dot;        // (°/s)   近水平俯仰角速度,与Pitch同向,源自-INS.Gyro[X]
     float Roll;             // (°)     车身横滚角, 右侧抬起为正
     float Yaw;              // (°)     航向角, 俯视逆时针为正, -180~180
+    float YawTotalAngle;    // (°)     连续航向角,与Yaw同向,不折返
     float Yaw_Speed;        // (rad/s) 航向角速度, 俯视逆时针为正
     float Roll_Speed;       // (°/s)   横滚角速度, 右侧抬起为正
     float Acceleration_Y;   // (m/s²)  机体系横向加速度, 向前加速为正
