@@ -97,8 +97,8 @@ typedef struct
 }INS_Data_StructTypedef;
 
 extern INS_t INS;
-extern INS_Data_StructTypedef INS_Data_External;
-extern INS_Data_StructTypedef INS_Data_Internal;
+// extern INS_Data_StructTypedef INS_Data_External;
+// extern INS_Data_StructTypedef INS_Data_Internal;
 
 void INS_Init(void);
 void IMU_Temperature_Ctrl(void);
@@ -109,6 +109,6 @@ void EularAngleToQuaternion(float Yaw, float Pitch, float Roll, float *q);
 void BodyFrameToEarthFrame(const float *vecBF, float *vecEF, float *q);
 void EarthFrameToBodyFrame(const float *vecEF, float *vecBF, float *q);
 
-void INS_Get_Data_Call_Back(uint8_t *Data);
+// void INS_Get_Data_Call_Back(uint8_t *Data);
 
 #endif

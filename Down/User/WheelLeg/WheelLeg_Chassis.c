@@ -30,23 +30,25 @@
 //蓄力到位腿长阈值(m)
 const float Chassis_Jump_Ready_Link_Arrive = 0.16f;
 //跳跃等级对应蹬伸腿长(m)
-const float  Chassis_Jump_Push_Leg_Length_1 = 0.20f;
-const float  Chassis_Jump_Push_Leg_Length_2 = 0.25f;
-const float  Chassis_Jump_Push_Leg_Length_3 = 0.33f;
+const float  Chassis_Jump_Push_Leg_Length_1 = 0.22f;
+const float  Chassis_Jump_Push_Leg_Length_2 = 0.27f;
+const float  Chassis_Jump_Push_Leg_Length_3 = 0.35f;
 //收腿到位腿长阈值(m)
 const float Chassis_Jump_Fold_Link_Arrive = 0.17f;
 //跳跃结束腿长(m)
 const float Chassis_Jump_End_Leg_length     = 0.20f;
 //蹬腿沿杆力最大前馈(N，伸腿方向为正)与实际前馈权重的变化速率(0->1,需要1/Chassis_Jump_Push_Slope_Up时间)
-const float Chassis_Jump_Push_Link_F        = 330.0f;
-const float Chassis_Jump_Push_Slope_Up      = 25.0f;
+const float Chassis_Jump_Push_Link_F        = 380.0f;
+const float Chassis_Jump_Push_Slope_Up      = 30.0f;
 //空中收腿沿杆力最大前馈(N，收腿方向为负)与其实际前馈权重的变化速率(0->1,需要1/Chassis_Jump_Fold_Slope_Up时间)
 const float Chassis_Jump_Fold_Link_F        = -50.0f;
 const float Chassis_Jump_Fold_Slope_Up      = 10.0f;
 //各子状态到位确认时间(s)
 const float Chassis_Jump_Ready_Tick = 0.06f;
 const float Chassis_Jump_Push_Tick   = 0.03f;
-const float Chassis_Jump_Fold_Tick   = 0.08f;
+const float Chassis_Jump_1_Fold_Tick   = 0.15f;
+const float Chassis_Jump_2_Fold_Tick   = 0.2f;
+const float Chassis_Jump_3_Fold_Tick   = 0.28f;
 //空中摆角力矩权重
 const float Chassis_Jump_Air_Torque_K = 0.25f;
 
@@ -75,7 +77,8 @@ const float Chassis_Jump_Air_Torque_K = 0.25f;
 #define Chassis_Detect_Support_Force 		65.0f		//单腿离地检测支撑力阈值(N)
 //离地检测Z轴加速度阈值(m/s²),防止降腿时腿长PID输出打负向限幅导致的误判
 #define Chassis_Detect_Acceleration_Z 		(-7.0f)
-
+#define Off2On_Length_Tim_Max               0.5f        //Off2On_Length_Tim等于时腿长刚好变为初始目标(不要大于1.0f)
+// #define Off_Ground_Time_2_Length_Target_K   0.5f        //离地时间与缓冲腿长
 
 WheelLeg_Chassis_Off_ground_StructTypeDef WheelLeg_Chassis_Off_ground_Struct;
 
@@ -259,10 +262,10 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 		
 		
 		/*===| 摆腿到位:锁存当前腿长(自由腿长)并进入收腿阶段 |===*/
-		if(fabsf(L_Total_End - Chassis_Control->Leg_Left.Total_Angle_Target) < 0.05f
+		if((fabsf(L_Total_End - Chassis_Control->Leg_Left.Total_Angle_Target) < 0.05f
 		&& fabsf(R_Total_End - Chassis_Control->Leg_Right.Total_Angle_Target) < 0.05f
 		&& fabsf(L_Angle_Err) < 5.0f
-		&& fabsf(R_Angle_Err) < 5.0f
+		&& fabsf(R_Angle_Err) < 5.0f)
         ||(Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f)<30&&Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f)>0.0f
            &&Caculate_Included_Angle(Chassis_Control->Leg_Right.Total_Angle_Feedback, -90.0f)>-30&&Caculate_Included_Angle(Chassis_Control->Leg_Right.Total_Angle_Feedback, -90.0f)<0.0f ))
 		{
@@ -392,6 +395,7 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
  *=========================================================================================*/
 int8_t Chassis_Off_Ground_Fun(Chassis_Control_StructTypedef *Chassis_Control_Struct)
 {
+    static float Off2On_Length_Tim = 0.0f;
     static uint8_t Off_ground_Flag_Last = 0;
     /*===| 上台阶过程中不检测离地:磕台阶时双腿会大幅后摆,避免误判为离地(同时清掉旧标志位) |===*/
     /*===| 非平衡状态不检测:清除标志位 |===*/
@@ -406,10 +410,32 @@ int8_t Chassis_Off_Ground_Fun(Chassis_Control_StructTypedef *Chassis_Control_Str
         return 0;
     }
 
-    if(Off_ground_Flag_Last==0&&WheelLeg_Chassis_Off_ground_Struct.Leg_Left_Off_ground==1)
+    //缓冲腿长
+    //进入离地
+    if(Off_ground_Flag_Last==0&&Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag==1)
     {
         Off_ground_Flag_Last = 1;
-        WheelLeg_Chassis_Off_ground_Struct.Leg_Length_Target_End = Chassis_Control_Struct->Chassis_Control.Leg_Length_Target;
+        WheelLeg_Chassis_Off_ground_Struct.Leg_Length_Target_End  = Chassis_Control_Struct->Chassis_Control.Leg_Length_Target;
+        Chassis_Control_Struct->Chassis_Control.Leg_Length_Target = 0.35f;
+    }
+    //退出离地
+    else if(Off_ground_Flag_Last==1&&Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag==0)
+    {
+        Off_ground_Flag_Last = 0;
+        Off2On_Length_Tim = 0.0f;
+    }
+    //非离地
+    else if(Off_ground_Flag_Last==0&&Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag==0)
+    {
+        if(Off2On_Length_Tim<1.0f)
+        {
+            Off2On_Length_Tim += Chassis_Control_Struct->Chassis_Dt;
+        }
+        if(Off2On_Length_Tim<Off2On_Length_Tim_Max)
+        {
+            Chassis_Control_Struct->Chassis_Control.Leg_Length_Target = 0.35f + (WheelLeg_Chassis_Off_ground_Struct.Leg_Length_Target_End*2 - 0.7f)*Off2On_Length_Tim;//0.35f*(0.5f-Off2On_Length_Tim)*2 + WheelLeg_Chassis_Off_ground_Struct.Leg_Length_Target_End*(Off2On_Length_Tim)*2
+        }
+
     }
     
     /*===| 腿相对世界竖直的摆角(rad),与LQR状态量State[1]、State[7]保持一致 |===*/
@@ -433,6 +459,7 @@ int8_t Chassis_Off_Ground_Fun(Chassis_Control_StructTypedef *Chassis_Control_Str
     &&WheelLeg_Chassis_Off_ground_Struct.Cooldown_Time == 0.0f)
     {
         Chassis_Control_Struct->WheelLeg_Control_Flag.Off_ground_Flag = 1;
+        WheelLeg_Chassis_Off_ground_Struct.Cooldown_Time = 0.5f;
     }
     else
     {
@@ -604,6 +631,25 @@ int8_t Chassis_Jump_Fun(Chassis_Control_StructTypedef *Chassis_Control_Struct)
     /*===| 子状态3:空中调整快速收腿 |===*/
     else if(Chassis_Control_Struct->WheelLeg_Control_Flag.Chassis_Jump_FLag == 3&&Chassis_Control_Struct->Chassis_Control.Chassis_State == Chassis_Jump)
     {
+        float Chassis_Jump_Fold_Tick_;
+        switch(Chassis_Control_Struct->Chassis_Control.Jump_Level)
+        {
+            case 1:
+                Chassis_Jump_Fold_Tick_ = Chassis_Jump_1_Fold_Tick;
+                break;
+
+            case 2:
+                Chassis_Jump_Fold_Tick_ = Chassis_Jump_2_Fold_Tick;
+                break;
+
+            case 3:
+                Chassis_Jump_Fold_Tick_ = Chassis_Jump_3_Fold_Tick;
+                break;
+
+            default:
+                Chassis_Jump_Fold_Tick_ = Chassis_Jump_1_Fold_Tick;
+                break;
+        }
         //收腿前馈斜坡淡入
         K_slope += Chassis_Jump_Fold_Slope_Up * Chassis_Control_Struct->Chassis_Dt;
         Limit_float(&K_slope,1.0f,0.0f);
@@ -629,7 +675,7 @@ int8_t Chassis_Jump_Fun(Chassis_Control_StructTypedef *Chassis_Control_Struct)
         {
             Jump_state_change_Tim = 0.0f;
         }
-        if(Jump_state_change_Tim >= Chassis_Jump_Fold_Tick)
+        if(Jump_state_change_Tim >= Chassis_Jump_Fold_Tick_)
         {
             K_slope = 0.0f;
             Jump_state_change_Tim = 0.0f;

@@ -21,9 +21,9 @@
 #include "Communicate.h"
 #include "Define.h"
 
-uint16_t CAN1_Err_Ticker;
-uint16_t CAN2_Err_Ticker;
-uint16_t CAN3_Err_Ticker;
+volatile uint16_t CAN1_Err_Ticker;
+volatile uint16_t CAN2_Err_Ticker;
+volatile uint16_t CAN3_Err_Ticker;
 
 uint16_t CAN_RX_ID;
 

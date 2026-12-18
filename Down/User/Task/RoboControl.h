@@ -32,6 +32,7 @@ typedef struct
 	uint8_t If_SettingZero;		//设零点
 	
     float Leg_Length;
+    float Robo_Chassis_Speed;	//底盘前进速度(底盘机械机构为正方向)，最终赋值给底盘的速度,m/s
 
     float Robo_Target_Vy;		//相对云台的前后速度(云台前方为正方向),m/s
     float Robo_Target_Vx;		//相对云台的左右速度(云台右为正方向)，m/s
@@ -77,6 +78,9 @@ void Control_Filter(void);
 
 /*===| 根据底盘运动状态得到Wz |===*/
 void Get_Chassis_Wz(void);
+
+/*===| 摇杆速度矢量 -> 底盘前向速度 + 目标朝向(须在 Get_Chassis_Wz 之前调用) |===*/
+void Get_Robo_Chassis_Speed(void);
 
 /*===| 遥控器控制 |===*/
 void RemoteControl_Float(void);

@@ -508,7 +508,7 @@ static void Leg_Date_Compensation_Calculate(Motor_Compensation_Config_StructType
 	float A0,B0,C0,lBD;
 	float PHI0,PHI1,PHI2,PHI3,PHI4; //弧度制
 	float l5=0;
-	float phi1,phi2,phi3,phi4;		//角度制
+	float phi1 = 0.0f,phi4 = 0.0f;		//角度制(给初值,防止Leg_RL_State非法时用到未初始化值)
 	float L0;
 	float phi0;
 	

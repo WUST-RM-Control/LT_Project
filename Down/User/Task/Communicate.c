@@ -49,7 +49,7 @@ void Chassis_Receive_attitude_Pack(uint8_t *Data)
     memcpy(&Double_Board_Up_to_Down, Data, sizeof(Double_Board_Up_to_Down_TypedefStruct));
 
     RoboControl_Struct.Yaw_Err                         = Double_Board_Up_to_Down.Yaw_Errx100               /  100.0f   ;
-    INS_Data_Gimbal.YawTotalAngle                      = Double_Board_Up_to_Down.Gimbal_Yaw_TotalAnglex100 /  100.0f   ;                                                                                            
+    // INS_Data_Gimbal.YawTotalAngle                      = Double_Board_Up_to_Down.Gimbal_Yaw_TotalAnglex100 /  100.0f   ;                                                                                            
     Aim_DOuble_up_to_down_Struct.Aim_If_Allow_Shoot    = Double_Board_Up_to_Down.Aim_If_Allow_Shoot                    ;
     RoboControl_Struct.Shoot_State                     = Double_Board_Up_to_Down.Shoot_State;
     RoboControl_Struct.Gimbal_State                    = Double_Board_Up_to_Down.Gimbal_State;
@@ -57,7 +57,7 @@ void Chassis_Receive_attitude_Pack(uint8_t *Data)
 	Motor.Shoot_Fric_First_Left.Speed_RPM				= Double_Board_Up_to_Down.Fric1_Speed ;
 	Motor.Shoot_Fric_First_Right.Speed_RPM 				= Double_Board_Up_to_Down.Fric2_Speed ;
     
-    INS_Data_Gimbal.Pitch                              = Double_Board_Up_to_Down.Gimbal_Pitch;
+    // INS_Data_Gimbal.Pitch                              = Double_Board_Up_to_Down.Gimbal_Pitch;
 
 	Aim_Send_Struct.operator_yaw_offset			   = Double_Board_Up_to_Down.operator_yaw_offsetx10   / 10.0f;
 	Aim_Send_Struct.operator_pitch_offset		   = Double_Board_Up_to_Down.operator_pitch_offsetx10 / 10.0f;
@@ -68,10 +68,10 @@ void Chassis_Receive_Remote_Pack1(uint8_t *Data)
 	Remote_Control_Struct.Remote_GetData_Ticker = 0;
 	IF_Chassis_Online = 1;
     Remote_Control_Struct.If_Remote_Data_New = 1;
+
 	memcpy(&Remote_Control_Last_Struct, &Remote_Control_Struct, sizeof(Remote_Control_StructTypeDef));
-	
 	memcpy(&Remote_Pack1, Data, sizeof(Remote_Pack1_TypedefStruct));
-	
+
 	// Remote_Last.Right_X				=Remote.Right_X				;
 	// Remote_Last.Right_Y				=Remote.Right_Y				;
 	// Remote_Last.Left_X				=Remote.Left_X				;

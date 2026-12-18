@@ -59,11 +59,11 @@ static const float Poly_Coefficient[WHEELLEG_LQR_GAIN_BASIS_NUM][WHEELLEG_LQR_CO
 
 KalmanFilter_t L_vaEstimateKF;	   // 卡尔曼滤波器结构体-左腿 
 KalmanFilter_t R_vaEstimateKF;	   // 卡尔曼滤波器结构体-右腿
-float L_vaEstimateKF_F[4] = {1.0f, 0.002f, 0.0f, 1.0f};	   // 状态转移矩阵，控制周期为0.002s
+float L_vaEstimateKF_F[4] = {1.0f, 0.001f, 0.0f, 1.0f};	   // 状态转移矩阵，控制周期为0.002s
 float L_vaEstimateKF_P[4] = {1.0f, 0.0f, 0.0f, 1.0f};      // 后验估计协方差初始值
 const float L_vaEstimateKF_H[4] = {1.0f, 0.0f, 0.0f, 1.0f};// 设置矩阵H为常量
 
-float R_vaEstimateKF_F[4] = {1.0f, 0.002f, 0.0f, 1.0f};	   // 状态转移矩阵，控制周期为0.002s
+float R_vaEstimateKF_F[4] = {1.0f, 0.001f, 0.0f, 1.0f};	   // 状态转移矩阵，控制周期为0.002s
 float R_vaEstimateKF_P[4] = {1.0f, 0.0f, 0.0f, 1.0f};      // 后验估计协方差初始值
 const float R_vaEstimateKF_H[4] = {1.0f, 0.0f, 0.0f, 1.0f};// 设置矩阵H为常量
 float L_vaEstimateKF_K[4];
@@ -424,11 +424,11 @@ static const float Poly_Coefficient[12][4]={
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 KalmanFilter_t L_vaEstimateKF;	   // 卡尔曼滤波器结构体-左腿 
 KalmanFilter_t R_vaEstimateKF;	   // 卡尔曼滤波器结构体-右腿
-float L_vaEstimateKF_F[4] = {1.0f, 0.002f, 0.0f, 1.0f};	   // 状态转移矩阵，控制周期为0.002s
+float L_vaEstimateKF_F[4] = {1.0f, 0.001f, 0.0f, 1.0f};	   // 状态转移矩阵，控制周期为0.002s
 float L_vaEstimateKF_P[4] = {1.0f, 0.0f, 0.0f, 1.0f};      // 后验估计协方差初始值
 const float L_vaEstimateKF_H[4] = {1.0f, 0.0f, 0.0f, 1.0f};// 设置矩阵H为常量
 
-float R_vaEstimateKF_F[4] = {1.0f, 0.002f, 0.0f, 1.0f};	   // 状态转移矩阵，控制周期为0.002s
+float R_vaEstimateKF_F[4] = {1.0f, 0.001f, 0.0f, 1.0f};	   // 状态转移矩阵，控制周期为0.002s
 float R_vaEstimateKF_P[4] = {1.0f, 0.0f, 0.0f, 1.0f};      // 后验估计协方差初始值
 const float R_vaEstimateKF_H[4] = {1.0f, 0.0f, 0.0f, 1.0f};// 设置矩阵H为常量
 float L_vaEstimateKF_K[4];
@@ -576,7 +576,8 @@ static void WheelLeg_LQR_add_six_state(Chassis_Control_StructTypedef *Chassis_Co
 
 static float LQR_K_calc(const float *coe,const float len)
 {
-  float K = coe[0]*len*len*len + coe[1]*len*len + coe[2]*len + coe[3];
+//   float K = coe[0]*len*len*len + coe[1]*len*len + coe[2]*len + coe[3];
+  float K = ((coe[0]*len + coe[1])*len + coe[2])*len + coe[3];
 	
   return K;
 }
@@ -620,7 +621,7 @@ void WheelLeg_LQR_Init(void)
 
 }
 
-static void WheelLeg_LQR_calculation(Chassis_Leg_StructTypedef *Leg_Date, const Chassis_Control_StructTypedef Chassis_Control)
+static void WheelLeg_LQR_calculation(Chassis_Leg_StructTypedef *Leg_Date, const Chassis_Control_StructTypedef * const Chassis_Control)
 {	
 	float *LQR_K_LR;
 	float theta,theta_d,xb,xb_d,phi,phi_d;
@@ -658,25 +659,26 @@ static void WheelLeg_LQR_calculation(Chassis_Leg_StructTypedef *Leg_Date, const 
 		phi   = WheelLeg_LQR_Struct.State[5];
 		phi_d = WheelLeg_LQR_Struct.State[6];
 	}
+    else return;
     //板凳状态下输出力矩锁定关节摆角 若用LQR控制关节则注释掉此处的Tp的输出
 //	Chassis_Control_Struct.Torque_Joint_left=-Chassis_Control_Struct.Left_leg_Angle_PID.Output;
 	
     float Torque_wheel_left = -( LQR_K_LR[0] * theta + LQR_K_LR[1] * theta_d + LQR_K_LR[2] * xb + LQR_K_LR[3] * xb_d + LQR_K_LR[4] * phi + LQR_K_LR[5] * phi_d );
     
-	if(Chassis_Control.Chassis_Control.Chassis_State == Chassis_Jump)
+	if(Chassis_Control->Chassis_Control.Chassis_State == Chassis_Jump)
 	{
-		if(Chassis_Control.WheelLeg_Control_Flag.Chassis_Jump_FLag == 0)
+		if(Chassis_Control->WheelLeg_Control_Flag.Chassis_Jump_FLag == 0)
 		{
 			Leg_Date->LQR_Wheel_Torque_Target = Torque_wheel_left + WheelLeg_LQR_Struct.Wheel_Wz_Speed_PID.Output;
 			Leg_Date->LQR_Link_Torque_Target[1] =  ( LQR_K_LR[6] * theta + LQR_K_LR[7] * theta_d + LQR_K_LR[8] * xb + LQR_K_LR[9] * xb_d + LQR_K_LR[10] * phi + LQR_K_LR[11] * phi_d ) + (WheelLeg_LQR_Struct.Leg_Splits_PID.Output);
 		}
-		else if(Chassis_Control.WheelLeg_Control_Flag.Chassis_Jump_FLag == 1
-			 || Chassis_Control.WheelLeg_Control_Flag.Chassis_Jump_FLag == 2)
+		else if(Chassis_Control->WheelLeg_Control_Flag.Chassis_Jump_FLag == 1
+			 || Chassis_Control->WheelLeg_Control_Flag.Chassis_Jump_FLag == 2)
 		{
 			Leg_Date->LQR_Wheel_Torque_Target = Torque_wheel_left + WheelLeg_LQR_Struct.Wheel_Wz_Speed_PID.Output;
 			Leg_Date->LQR_Link_Torque_Target[1] =  ( (LQR_K_LR[6] * theta + LQR_K_LR[7] * theta_d) + LQR_K_LR[8] * xb + LQR_K_LR[9] * xb_d + LQR_K_LR[10] * phi + LQR_K_LR[11] * phi_d ) + (WheelLeg_LQR_Struct.Leg_Splits_PID.Output);
 		}
-		else if(Chassis_Control.WheelLeg_Control_Flag.Chassis_Jump_FLag == 3||Chassis_Control.WheelLeg_Control_Flag.Chassis_Jump_FLag == 4)
+		else if(Chassis_Control->WheelLeg_Control_Flag.Chassis_Jump_FLag == 3||Chassis_Control->WheelLeg_Control_Flag.Chassis_Jump_FLag == 4)
 		{
 			Leg_Date->LQR_Wheel_Torque_Target = 0.0f;
 			// Leg_Date->LQR_Link_Torque_Target[1] =  (LQR_K_LR[6] * theta + LQR_K_LR[7] * theta_d) + (WheelLeg_LQR_Struct.Leg_Splits_PID.Output);
@@ -684,11 +686,11 @@ static void WheelLeg_LQR_calculation(Chassis_Leg_StructTypedef *Leg_Date, const 
 		}
 		
 	}
-	// else if(Chassis_Control.Chassis_Control.Chassis_State == Chassis_Off_ground)
+	// else if(Chassis_Control->Chassis_Control.Chassis_State == Chassis_Off_ground)
 	
 	else//正常使能
 	{
-		if(Chassis_Control.WheelLeg_Control_Flag.Off_ground_Flag == 1)
+		if(Chassis_Control->WheelLeg_Control_Flag.Off_ground_Flag == 1)
 		{
 			Leg_Date->LQR_Wheel_Torque_Target = 0.0f;//左轮电机输出置0
 			// Leg_Date->LQR_Link_Torque_Target[1] =(LQR_K_LR[6]*(theta) + LQR_K_LR[7]*(theta_d)) + (WheelLeg_LQR_Struct.Leg_Splits_PID.Output);//左关节力矩只保留摆角控制量
@@ -735,8 +737,8 @@ void WheelLeg_LQR_Output(Chassis_Control_StructTypedef *Chassis_Control)
 
 		WheelLeg_LQR_PID_Patch(Chassis_Control);
 
-		WheelLeg_LQR_calculation(&Chassis_Control->Leg_Left,  *Chassis_Control);
-		WheelLeg_LQR_calculation(&Chassis_Control->Leg_Right, *Chassis_Control);
+		WheelLeg_LQR_calculation(&Chassis_Control->Leg_Left,  Chassis_Control);
+		WheelLeg_LQR_calculation(&Chassis_Control->Leg_Right, Chassis_Control);
 	}
 	
 }

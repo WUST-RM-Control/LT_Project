@@ -23,7 +23,7 @@ typedef struct
     uint16_t Ticker;        //收到数据计时
     uint8_t If_Online;      //是否在线     
     uint8_t Error_ID;       //电机错误码
-    uint8_t Date_New;       //收到新数据标志(Down 的通信层用)
+    volatile uint8_t Date_New;  //收到新数据标志: CAN中断置1, 底盘任务读取后清0(必须volatile)
 } Motor_Data_StructTypeDef;
 
 /**

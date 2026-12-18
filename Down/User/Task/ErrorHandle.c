@@ -13,9 +13,9 @@ Gimbal_Control_StructTypeDef Gimbal_Control_Struct;
 
 
 //CAN离线看门狗
-extern uint16_t CAN1_Err_Ticker;
-extern uint16_t CAN2_Err_Ticker;
-extern uint16_t CAN3_Err_Ticker;
+extern volatile uint16_t CAN1_Err_Ticker;
+extern volatile uint16_t CAN2_Err_Ticker;
+extern volatile uint16_t CAN3_Err_Ticker;
 
 void ErrorHandle_Task(void *argument)
 {

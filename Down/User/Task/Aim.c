@@ -33,9 +33,9 @@ void Aim_Task(void const * argument)
         Aim_Send_Struct.bullet_speed = Bullet_Speed_Average;
         if(Robo_State.robot_id < 100) Aim_Send_Struct.detect_color = 1;
         else Aim_Send_Struct.detect_color = 0;
-        Aim_Send_Struct.yaw = INS_Data_Gimbal.Yaw;
-        Aim_Send_Struct.roll = INS_Data_Gimbal.Roll;
-        Aim_Send_Struct.pitch = INS_Data_Gimbal.Pitch;
+        // Aim_Send_Struct.yaw = INS_Data_Gimbal.Yaw;
+        // Aim_Send_Struct.roll = INS_Data_Gimbal.Roll;
+        // Aim_Send_Struct.pitch = INS_Data_Gimbal.Pitch;
         Aim_Send_Struct.time_stamp += DWT_GetDeltaT(&Aim_DWT_Count) * 1000000;
         
         Aim_Send_Struct.Check_SUM = 0;

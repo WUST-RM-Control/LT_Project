@@ -13,7 +13,7 @@
 #define REF_HEADER_CRC_CMDID_LEN            (REF_PROTOCOL_HEADER_SIZE + REF_PROTOCOL_CRC16_SIZE + sizeof(uint16_t))
 #define REF_HEADER_CMDID_LEN                (REF_PROTOCOL_HEADER_SIZE + sizeof(uint16_t))
 
-#pragma PACK(push, 1)
+// #pragma PACK(push, 1)
 
 /*===| 机器人ID定义 |===*/
 typedef enum

@@ -6,6 +6,9 @@
 #ifndef __Define__
 #define __Define__
 
+//LQR参数
+#define SJ_or_Zzz_LQR 0
+
 ////////////////////////////////////////////////////////////////////
 //                                                               //
 // 修改了CANID后接收数据不用动，需要在发送函数处根据ID重新排序 //
@@ -47,26 +50,24 @@
 
 /*===| 底盘相关参数定义 |===*/
 
-    //LQR参数
-    #define SJ_or_Zzz_LQR 0
-
     #define Chassis_Wheel_Radius                0.06f   //轮半径
     #define Chassis_RPM_to_m_s                  2.0f*PI*Chassis_Wheel_Radius/(60.0f*Motor_3508_Reduction)  //底盘RPM转换成m/s的系数
-    #define Robo_Vy_MaxSpeed                    4.0f     //机器最大Y速度
-	#define Robo_Vx_MaxSpeed					4.0f	 //机器最大X速度
-    #define Robo_Vx_MaxSpeed_SPIN               1.0f     //机器最大X速度
-    #define Robo_Vy_MaxSpeed_SPIN               1.0f     //机器最大Y速度	
-    #define Robo_Wz_MaxSpeed                    12.0f    //机器最大Z速度				
+    #define Robo_Wz_MaxMinSpeed                 2.0f    //机器Z速度幅值:   A  |  C+A*sin(机身正方向相对云台角度)
+    #define Robo_Wz_MidSpeed                    10.0f   //机器Z速度平移量: C  |  C+A*sin(机身正方向相对云台角度)
 #if (SJ_or_Zzz_LQR)
+
 	#define Chassis_Acc                         3.0f     //底盘加速度
 	#define Chassis_Dec                         3.0f     //底盘加速度
 	#define Chassis_Acc_SPIN                    3.0f     //底盘加速度
     #define Chassis_Slow                        3.0f    //底盘减速度
+
 #else
+
     #define Chassis_Acc                         15.0f     //底盘加速度
 	#define Chassis_Dec                         15.0f     //底盘加速度
 	#define Chassis_Acc_SPIN                    5.0f     //底盘加速度
     #define Chassis_Slow                        15.0f    //底盘减速度
+
 #endif
 	/*===| 实际力矩(Nm)=发送的力矩电流整数 * (20/16384) * 3508屁股力矩常数(0.01562Nm/A) * 减速比 |===*/  
 	#define Current2Torque 					   3.186647037e-4f	//    (20/16384)              *    (0.3)    / (3591/187)  *  (16.71)
@@ -91,9 +92,13 @@
 /*===| 底盘计算参数定义 |===*/
     #define Leg_Length_Min  0.15f
 #if (SJ_or_Zzz_LQR)
+
     #define Leg_Length_Max  0.34f // 与移植的十状态LQR拟合上限一致
+
 #else
+
     #define Leg_Length_Max  0.366f
+
 #endif
 //	#define 	PI   3.14159265359f
 	#define 	Angle2Radain	 0.0174533f //角度to弧度(PI/180)
@@ -121,7 +126,7 @@
  * @note      INS_Data_Self   -> INS_Data_Internal (板载 BMI088 + EKF 的姿态)
  * @note    底盘自己用的姿态请走 INS_Chassis_Data(极性隔离在那里面做)。
  */
-#define INS_Data_Gimbal                 INS_Data_External
-#define INS_Data_Self                   INS_Data_Internal
+// #define INS_Data_Gimbal                 INS_Data_External
+// #define INS_Data_Self                   INS_Data_Internal
 
 #endif

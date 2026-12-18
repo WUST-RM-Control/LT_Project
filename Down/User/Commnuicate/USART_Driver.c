@@ -25,8 +25,9 @@ float Tof_Displacement_M = 0.0f;//米
 void Tof_Date_Unpack(uint8_t *Date)
 {
     char *p = strstr((char *)Date, "d:");
+    if(!p) return;
     uint16_t dat_tmp = 0;//毫米
-    while (*p != 'm')
+    for(uint8_t i=0;i<200&&*p != 'm';i++)
     {
         if (*p >= '0' && *p <= '9')
         {

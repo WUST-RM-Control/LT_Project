@@ -3,38 +3,45 @@
 
 ## 本次提交说明
 
-> 新增 `SJ_or_Zzz_LQR` 开关：十状态（移植自 SJ 十状态工程）与八状态两套 LQR 并存可切，切换同时联动加速度限幅与腿长上限；离地检测重做（支撑力去轮组重力、-7 m/s² 阈值 + 1 s 冷却、新增 `Cooldown_Time` / `Leg_Length_Target_End`）；`YawTotalAngle` / `Pitch_dot` 收进 INS 中间层，`Chassis_Task` 不再对 Pitch 差分；一键清零提示音改用 `Chassis_Flag_Reset`，落地缓冲 135 → 160 N 并补齐 Jump `case 4`。
+> 重做自动跳跃：进入后校验当前障碍距离（可信范围内且 < 1.5 m），用融合位移历史补偿 ToF 延迟完成短时初始化，随后改用速度卡尔曼滤波融合轮位移、`Chassis_Speed` 与 `Acceleration_Y` 连续跟踪，4σ 新息门限抑制轮端打滑，后退后停用 ToF；新增摇杆矢量全向平移/倒车和变速小陀螺；调整各等级蹬伸腿长、蹬腿力与收腿到位时间，重做离地后 0.5 s 腿长缓冲；修复裁判/图传非法帧递归、ToF 解包越界、加减速零边界和底盘状态同步等问题并清理旧 INS 双数据链；Keil 优化选项 `<Optim>` 由 0 → 2（ARMCLANG 实际参数由默认变为 `-O1`），同步构建产物。
 
 ### Down（轮腿底盘 / STM32H723）
 
-**LQR 双模型可切换：`SJ_or_Zzz_LQR`**
-- `Define.h` 新增 `#define SJ_or_Zzz_LQR 0`：0 = 原有八状态模型（当前在用），1 = 从 SJ 十状态工程移植的模型。同一个开关还联动 `Chassis_Acc/Dec/Slow`（15 → 3 m/s²）与 `Leg_Length_Max`（0.366 → 0.34）——换模型的同时换了加速度限幅与腿长上限，不是单一变量。
-- `WheelLeg_LQR.h/.c` 用 `#if (SJ_or_Zzz_LQR) / #else / #endif` 各存一整套：十状态版有 `State[10]`、`Target/Error[10]`、`LQR_K[4][10]`、`LQR_Output[4]` 与 4 个 valid 标志；八状态版仍是 `State[9] + LQR_K_Left[12] + LQR_K_Right[12]`，原样保留未动。
-- 十状态版的 240 个 `Poly_Coefficient` 与原 SJ 工程逐位一致；归一化对比 320 行只差 6 行，且都是等价替换或更严格：`Angle_to_Radain → Angle2Radain`（本工程已删旧宏）、yaw/yaw_dot/pitch_dot 改取 `Chassis_Control` 里的同源量、多判一个 `INS_Chassis_Data.If_Ready`。
-- 十状态版自带保护：每拍先清零 `LQR_Wheel_Torque_Target`、腿长 clamp 0.12~0.36（越界直接 `ClearTarget`）、检查 6 个电机在线与 `isfinite`；八状态版保持原样（无 clamp）。
-- 两套误差定义不同（十状态 `Error = Target - State`；八状态把“实际 − 目标”直接放进 `State[3]`），K 表与误差定义绑定，不能跨套拷贝系数。
+**自动跳跃：ToF 初始化 + 速度卡尔曼融合**
+- `Jump_Automatic_Fun()` 重做为 `Idle → Acquire → Track` 状态机，只在 `Jump_Automatic = 1` 且底盘处于 `Chassis_FOLLOW` 时工作。进入时要求原始 ToF 有限且在 `0.16～3.00 m` 可信范围内，经延迟补偿后的当前障碍距离在 `[0.16, 1.50) m`；不满足则清零 `Jump_Automatic`、设置一次 `Buzzer_SoundEffect_SuperCap_Undervoltage` 并退出。
+- 默认 ToF 延迟 `Jump_Auto_Tof_Delay_s` 由 `0.05 s` 改为 `0.20 s`（可标定，代码限制最大 `0.70 s`）。在 `FOLLOW` 下即使未开启自动跳也持续记录 1024 点融合位移历史（约 1 ms/点），用 `D_now = Tof_Displacement_M + s(t - 延迟) - s(t)` 把延迟的 ToF 外推到当前时刻。
+- ToF 初始化阶段最长 `0.25 s`，一维距离 KF 参数保持 `R = 0.01 m²`、`Q = 1e-4 m²/周期`、`0.40 m` 新息门限。检测到 `Chassis_Speed < -0.15 m/s` 或融合位移相对进入点后退超过 `0.01 m` 时立即停止使用 ToF，否则最多 `0.25 s` 后退出初始化；进入 `Track` 后不再用 ToF 更新，仅按融合位移增量递推障碍距离。
+- 新增速度卡尔曼滤波，状态为底盘前进速度 `v`：用 `Acceleration_Y`（限幅 `±20 m/s²`）预测并计入 `2 m/s²` 未建模加速度过程噪声；以轮端速度 `Odo_Delta/Dt`（`R = 0.005 (m/s)²`）和传入的 `Chassis_Speed`（`R = 0.010 (m/s)²`）为量测，先按 `4σ`（卡方门限 `16`）判新息，超限则跳过对应量测，由惯性预测和另一可靠量测维持估计；融合位移由滤波后的速度积分 `s_fused += v_est * Dt` 得到。新增 `Jump_Auto_Vel_Est/Var`、轮端/`Chassis_Speed` 新息及 `Usable` 标志等调试量。
+- 最高点时间由单一 `0.15 s` 改为按 `Jump_Level` 取 `0.27 / 0.38 / 0.50 s`；起跳判据仍为 `0 < Obj_Dis_Est <= Chassis_Speed * T`，速度范围保持 `0.40～3.00 m/s`，且仅在 `Track` 阶段允许触发，初始化阶段不触发。自动跳触发只保留 `RC_Side < -0.7`，取消右摇杆连续两帧向右的附加条件；跳一次后清 `Jump_Automatic`。
 
-**离地检测重做**
-- 支撑力去掉轮组重力项，只保留沿杆力/摆角力矩在竖直方向的投影（`Leg_Left/Right_Support_Force`）。
-- 判据收拢到一处：左右腿都判离地 + `Acceleration_Z < Chassis_Detect_Acceleration_Z` + `Cooldown_Time == 0` 才置 `Off_ground_Flag`；阈值 `-5.0 → -7.0 m/s²`。
-- `WheelLeg_Chassis.h` 新增 `Cooldown_Time`（跳跃时置 1.0 s，按 `Chassis_Dt` 递减到 0）与 `Leg_Length_Target_End`（进入离地瞬间记录目标腿长）。
-- 原来“降腿打到负向限幅会误判离地”的临时保护，改成“离地标志保持到两腿重新触地”。
+**全向平移、倒车与变速小陀螺**
+- `RoboControl.h/.c` 新增 `Robo_Chassis_Speed` 与 `Get_Robo_Chassis_Speed()`：将云台系摇杆矢量 `(Vx, Vy)` 转为摇杆目标方向和底盘前向投影速度 `|V|·cos(夹角)`，天然支持倒车；摇杆死区 `0.05 m/s`。方向夹角折回 `±90°` 就近平移，非自转时 `≤25°` 放行速度、`≥30°` 重新锁速（回差）；自转时目标方向按 `230°/s` 平滑并加 `-135°` 相位补偿，边转边平移不再锁速。
+- `RoboControl_Struct.Robo_Chassis_Speed` 最终接入 `Chassis_Control.Vy_Target`，删除 `Chassis_Control.Vx_Target` 及对应赋值；左摇杆左右分量仅在 `RC_Side` 位于 `±0.7` 内时参与生成 `Vx`，避免侧拨杆处于自动跳模式时误驱动。遥控断连时由 `memset` 改为逐项清零摇杆和鼠标字段。
+- `Get_Chassis_Wz()` 的 `FOLLOW/UpStep` 分支直接使用已折回 `±90°` 的 `Target_Direction_Err` 做 Wz 环，固定 `Target_Direction_Flag = 0`，移除旧的 `Yaw_Err` 正反 90°/180° 判断。`SPIN` 改为变速小陀螺：`WZ = 10 - 2·cos(2·方向误差)`，`SPIN_Direction_Flag` 只决定整体正反转；档位缩放改为 `0.5 / 0.625 / 0.75 / 0.85 / 1.0`。`Define.h` 删除旧的 `Robo_Vy/Vx_MaxSpeed*`，新增 `Robo_Wz_MaxMinSpeed = 2`、`Robo_Wz_MidSpeed = 10`。
 
-**姿态数据链**
-- `INS_Chassis_Data` 新增 `YawTotalAngle`（连续航向角）与 `Pitch_dot`（`-INS.Gyro[X]`，与 Pitch 同向）；`Chassis.h` 增加 `YawTotalAngle` 字段。
-- `Chassis_Task` 的 `Pitch_dot` 不再对 Pitch 做差分（1 kHz 下差分噪声大），直接取 `INS_Chassis_Data.Pitch_dot`，同时补 `YawTotalAngle` 赋值——十状态 LQR 的 yaw / yaw_dot 两个状态就靠这两个量。
+**跳跃参数、离地缓冲与轮腿控制**
+- `WheelLeg_Chassis.c`：三个等级的蹬伸腿长阈值 `0.20 / 0.25 / 0.33 → 0.22 / 0.27 / 0.35 m`，蹬腿沿杆前馈 `330 → 380 N`、爬升速率 `25 → 30`；收腿到位时间不再是统一 `0.08 s`，按等级设为 `0.15 / 0.20 / 0.28 s`，并在 Jump `flag == 3` 中动态选择。
+- 重做离地腿长缓冲：进入离地时保存 `Leg_Length_Target_End` 并把目标腿长置 `0.35 m`；退出离地后由新增的 `Off2On_Length_Tim` 在 `0.5 s` 内从 `0.35 m` 线性过渡回保存的落地腿长；置 `Off_ground_Flag` 时同时给 `Cooldown_Time = 0.5 s`。进入/退出缓冲改按 `Off_ground_Flag` 边沿判断。
+- 翻倒自起“摆腿到位”条件补上外层括号，修正左右腿目标/误差条件与后面的角度近90°分支的 `||` 优先级；`WheelLeg_SpringComp.c` 给 `phi1 / phi4` 初值，避免非法腿身份时使用未初始化值。
+- `WheelLeg_LQR.c`：两处速度观测器 `L/R_vaEstimateKF_F` 的 `dt` 由 `0.002 → 0.001 s`；三次多项式求值改 Horner 嵌套形式；`WheelLeg_LQR_calculation()` 第二参数由结构体值传递改为 `const` 指针，并在非法 `Leg_LR` 时提前返回。
 
-**蜂鸣器与落地缓冲**
-- 一键清零的提示音由 `SystemStart` 换成新增的 `Chassis_Flag_Reset`。
-- `Chassis_UpStep` 音效由“两次上扬”改为“一次”（去掉 `for` 循环）。
-- `Soft_landing_Comp_F` 135 → 160 N；`WheelLeg_Output` 的 Jump 分支补齐 `case 4`（落地缓冲：沿杆力 = 弹簧 + 落地缓冲恒力 + 腿长速度环，轮力矩置 0）。
+**通信、数值与并发保护**
+- `Referee_Unpack.c`：`Referee_Data_Unpack()` / `ImageLink_Data_Unpack()` 的 `Judge_Length` 初始化为 0，只有 `Judge_Length > 0` 才继续递归解析后续帧，修复非法帧下 `*(frame + 0) == 0xA5` 导致无限递归、撑爆栈的问题；`Referee_Unpack.h` 注释 `#pragma PACK(push, 1)`。
+- `USART_Driver.c` 的 `Tof_Date_Unpack()` 在找不到 `"d:"` 时直接返回，并把找结束字符 `'m'` 的循环限定最多 200 步，避免异常串口帧死循环或越界读。
+- `CAN1/2/3_Err_Ticker` 与 `Motor_Data_StructTypeDef.Date_New` 加 `volatile`，对应头文件与 `ErrorHandle.c` 的 extern 同步，明确 CAN 中断与任务共享变量的可见性。
+- `Function.c` 的 `Acc_and_Dec()` / `Acc_and_Dec_double()` 修正输出恰为 0 时的分支边界（`<= 0` → `< 0`、`> 0` → `>= 0`）：目标为正且当前为 0 时按加速度限幅起步，不再误归入减速分支。
+- `Chassis.c` 的底盘状态双向同步改用 `Chassis_State_Last` 比较并回写该缓存，删除未更新的 `RoboControl_State_Last`，修复 `RoboControl_Struct.Chassis_State` 下发后无法正确回写 `Chassis_Control_Struct` 的问题。
+
+**INS 数据链清理**
+- `INS.c/.h` 停用并注释 `INS_Data_External` / `INS_Data_Internal`、`IMU_Param`、外部 IMU 接入回调 `INS_Get_Data_Call_Back()` 和 `IMU_Param_Correction()`；`INS_Task` 去掉 `#if (INS_USE_EKF)` 的另一分支，统一运行板载 BMI088 的四元数 EKF，姿态和运动加速度由单一 `INS` 结构输出。
+- `Define.h`、`INS.h` 注释 `INS_Data_Gimbal → INS_Data_External`、`INS_Data_Self → INS_Data_Internal` 别名及 extern；`Aim.c`、`Communicate.c`、`RoboControl.c` 对旧 `INS_Data_Gimbal/Self` 的赋值/清零同步注释，不再维护失效的第二套姿态数据。
 
 ### UP（云台上板 / STM32G474）
 
 - 本次无改动。
 
 ### 工程文件
-- 同步暂存了 `Kawashiro_MC02.hex`、`*.uvoptx`、`*.uvguix.*`、`.vscode/*`，以及 EmberProbe 的 `.agents/skills` 调试技能目录（工具配置，与固件逻辑无关）。
+- `Kawashiro_MC02.uvprojx` 的 C 编译优化选项 `<Optim>` 由 `0 → 2`：`0` 为 Keil 的“Default”（ARMCLANG 调用未显式传 `-O`），`2` 对应 Level 1，实际编译参数为 `-O1`，不是 `-O2`；同步暂存了重新生成的 `Kawashiro_MC02.hex`、`*.uvguix.*`、`.vscode/*` 的配置/构建日志，以及新增的 EmberProbe `.agents/skills/_emberprobe/agent-bridge.json`（工具配置，与固件逻辑无关）。
 
 ## Zzz_test 分支提交记录
 
@@ -60,3 +67,4 @@
 | 2026-11-17 14:23 | CAN发送改为满则丢帧的非阻塞方式，VOFA改DMA，Tof测距加入解包<br>底盘标志位新增一键清零，跳跃/缓起/上台阶改边沿触发，跳跃限定FOLLOW<br>新增Roll角速度并取消差分，Roll加角速度环串联，腿长速度环加P<br>LQR增益表重拟合并整理跳跃/离地分支，倒地自起与跳跃判据细化<br>角度换算宏统一为Angle2Radain/Radain2Angle，INS加热默认关闭<br>UP移除麦轮底盘，修packed结构体非对齐HardFault，重标云台零点 |
 | 2026-11-30 15:56 | 新增基于ToF与底盘速度卡尔曼滤波的自动跳跃，含量测延迟补偿、野值门限与失联保护，自动跳跃待测试<br>超电拆分为底盘超电(hfdcan1)与关节缓冲电容(hfdcan2)，关节电容欠压播报警音<br>蜂鸣器音效枚举重建：26个砍到10个(删21个未用、新增5个状态音)，删150KB无用采样<br>Robo_Stop回归缓失能并防重复触发，Robo_Restart增加23V电压门限<br>Roll双环重调(Kp13/Kd100/限幅120，速度环限幅150)，INS装配Roll偏置改-1.5° |
 | 2026-12-02 03:12 | LQR新增SJ_or_Zzz_LQR开关：十状态(移植自SJ十状态工程，240个K系数逐位一致)与八状态两套并存可切，联动Chassis_Acc/Dec/Slow(15→3)与Leg_Length_Max(0.366→0.34)<br>离地检测重做：支撑力去掉轮组重力，判据合并为两腿离地+加速度<-7m/s²+冷却为0，跳跃置1s冷却，新增Cooldown_Time与Leg_Length_Target_End<br>INS中间层新增YawTotalAngle/Pitch_dot，Chassis不再对Pitch差分，供十状态LQR使用<br>清零提示音改Chassis_Flag_Reset，Chassis_UpStep音效由两次改一次，落地缓冲135→160N，补齐Jump flag==4落地缓冲 |
+| 2026-12-18 18:35 | 自动跳跃重做：进入校验当前障碍距离小于1.5m且在可信范围，ToF延迟补偿短时初始化后改用速度卡尔曼融合轮位移/Chassis_Speed/Acceleration_Y，4σ新息门限抑制轮端打滑，检测后退即停用ToF，分等级最高点时间0.27/0.38/0.50s，取消右摇杆连续向右条件<br>新增摇杆矢量全向平移/倒车与目标方向控制，SPIN改为变速小陀螺Wz=10-2cos(2Δ)，接入Robo_Chassis_Speed并移除Vx_Target<br>调整各等级蹬伸腿长、蹬腿力与收腿到位时间，重做离地后0.5s腿长缓冲与冷却，修正翻倒自起条件优先级及轮腿保护<br>修复裁判/图传非法帧递归、ToF解包越界、Acc_and_Dec零边界和底盘状态同步，CAN共享变量加volatile；清理旧INS双数据链<br>Keil Optim 0→2(ARMCLANG实际-O1)，同步hex、工程配置与构建日志 |

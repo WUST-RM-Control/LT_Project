@@ -120,8 +120,8 @@ void Update_Data(float *Array,uint8_t Length,float New_Data)
 void Acc_and_Dec_double(double Target, double *Output, double Acc, double Dec, double Dt)
 {
 	double err = Target - *Output;
-    if      (err > + Dt * Dec && *Output <= 0) *Output += Dt * Dec;
-    else if (err > + Dt * Acc && *Output > 0)  *Output += Dt * Acc;
+    if      (err > + Dt * Dec && *Output < 0) *Output += Dt * Dec;
+    else if (err > + Dt * Acc && *Output >= 0)  *Output += Dt * Acc;
     else if (err < - Dt * Acc && *Output <= 0) *Output -= Dt * Acc;
     else if (err < - Dt * Dec && *Output > 0)  *Output -= Dt * Dec; 
     else    *Output = Target;
@@ -139,8 +139,8 @@ void Acc_and_Dec_double(double Target, double *Output, double Acc, double Dec, d
 void Acc_and_Dec(float Target, float *Output, float Acc, float Dec, float Dt)
 {
 	float err = Target - *Output;
-    if      (err > + Dt * Dec && *Output <= 0) *Output += Dt * Dec;
-    else if (err > + Dt * Acc && *Output > 0)  *Output += Dt * Acc;
+    if      (err > + Dt * Dec && *Output < 0) *Output += Dt * Dec;
+    else if (err > + Dt * Acc && *Output >= 0)  *Output += Dt * Acc;
     else if (err < - Dt * Acc && *Output <= 0) *Output -= Dt * Acc;
     else if (err < - Dt * Dec && *Output > 0)  *Output -= Dt * Dec; 
     else    *Output = Target;

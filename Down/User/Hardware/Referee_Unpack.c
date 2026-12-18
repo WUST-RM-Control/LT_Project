@@ -83,7 +83,7 @@ void Shoot_Update_VirHeat(void);
  */
 void Referee_Data_Unpack(uint8_t *frame)
 {
-    uint16_t Judge_Length;
+    uint16_t Judge_Length=0;
     uint16_t Cmd_ID = 0;
 
     if(frame[0] == 0xA5)
@@ -117,7 +117,9 @@ void Referee_Data_Unpack(uint8_t *frame)
         }
     }
     // 首地址加帧长度,指向CRC16下一字节,用来判断是否为0xA5,从而判断一个数据包是否有多帧数据
-    if (*(frame + Judge_Length) == 0xA5)
+    // @note Judge_Length==0 表示本帧非法(帧头/CRC8/CRC16 均未通过),必须直接返回:
+    //       否则 *(frame+0)==0xA5 恒成立,会拿同一个指针无限递归,直到把调用栈撑爆。
+    if (Judge_Length > 0 && *(frame + Judge_Length) == 0xA5)
     { 
         // 如果一个数据包出现了多帧数据,则再次调用解析函数,直到所有数据包解析完毕
         Referee_Data_Unpack(frame + Judge_Length);
@@ -131,7 +133,7 @@ void Referee_Data_Unpack(uint8_t *frame)
  */
 void ImageLink_Data_Unpack(uint8_t *frame)
 {
-    uint16_t Judge_Length;
+    uint16_t Judge_Length = 0;
     uint16_t Cmd_ID = 0;
 
     if(frame[0] == 0xA5)
@@ -156,7 +158,8 @@ void ImageLink_Data_Unpack(uint8_t *frame)
 //        Remote_Rx_CallBack(frame);
     }
     // 首地址加帧长度,指向CRC16下一字节,用来判断是否为0xA5,从而判断一个数据包是否有多帧数据
-    if (*(frame + Judge_Length) == 0xA5 || *(frame + Judge_Length) == 0xA9)
+    if (Judge_Length > 0
+    && (*(frame + Judge_Length) == 0xA5 || *(frame + Judge_Length) == 0xA9))
     { 
     // 如果一个数据包出现了多帧数据,则再次调用解析函数,直到所有数据包解析完毕
             ImageLink_Data_Unpack(frame + Judge_Length);

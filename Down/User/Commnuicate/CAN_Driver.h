@@ -10,8 +10,8 @@ void CAN_Send_Data_EXD(FDCAN_HandleTypeDef *hfdcan, uint32_t ID, uint8_t *TX_Dat
 
 void CAN_Filter_Init(FDCAN_HandleTypeDef *hfdcan);
 
-extern uint16_t CAN1_Err_Ticker;
-extern uint16_t CAN2_Err_Ticker;
-extern uint16_t CAN3_Err_Ticker;
+extern volatile uint16_t CAN1_Err_Ticker;
+extern volatile uint16_t CAN2_Err_Ticker;
+extern volatile uint16_t CAN3_Err_Ticker;
 
 #endif

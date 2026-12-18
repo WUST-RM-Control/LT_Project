@@ -109,10 +109,9 @@ typedef struct
 		float Yaw_Speed;		//弧度/s，俯视逆时针为正方向，用于转向和小陀螺
 								//INS.Gyro[Z]角速度，rad/s
 		float YawTotalAngle;	//总角度
-	//Chassis
+	//Chassis，地盘目标速度只认机械正方向和旋转，X轴速度处理在RoboControl
 	float Vy_Target;	//前进为正方向
 	float Vy_Target_Last;	//前进为正方向
-	float Vx_Target;
 	float Wz_Speed_Target;	//当前值：INS.Gyro[Z]角速度，rad/s
 
 	uint8_t Jump_Level;	//跳跃等级(RoboControl_Struct赋值)
