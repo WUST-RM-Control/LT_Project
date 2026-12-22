@@ -9,11 +9,11 @@
 #define Chassis_RESET_Slow_Frist_Angle_Speed 	200.0f		//缓倒地自起只动摆角时速度(°/s)
 //保持比例200:1左右(收腿的前中段恰好不碰地，后段碰地)
 //激进参数，请确保电池电量在一格及以上或有缓冲电容
-#define Chassis_RESET_Slow_Second_Angle_Speed 	100.0f		//缓倒地自起收腿时摆角速度(°/s)
-#define Chassis_RESET_Slow_Second_Link_Speed 	0.4f		//缓倒地自起收腿时腿长速度(m/s)
+#define Chassis_RESET_Slow_Second_Angle_Speed 	150.0f		//缓倒地自起收腿时摆角速度(°/s)
+#define Chassis_RESET_Slow_Second_Link_Speed 	0.9f		//缓倒地自起收腿时腿长速度(m/s)
 // //保守参数
 // #define Chassis_RESET_Slow_Second_Angle_Speed 	60.0f		//缓倒地自起收腿时摆角速度(°/s)
-// #define Chassis_RESET_Slow_Second_Link_Speed 	0.3f		//缓倒地自起收腿时腿长速度(m/s)
+// #define Chassis_RESET_Slow_Second_Link_Speed 	0.3f		//缓倒地自起收腿时腿长速度(m/s) 
 //最终角度和LQR稳定后的腿摆角相同
 #define Chassis_RESET_Slow_Second_L_Total_End 	0.0f		//缓倒地自起收腿时目标总摆角(°)
 #define Chassis_RESET_Slow_Second_R_Total_End 	0.0f		//缓倒地自起收腿时目标总摆角(°)
@@ -135,7 +135,11 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 	static Chassis_State_EnumTypedef Last_State = Chassis_OFF;
 	static Chassis_State_EnumTypedef Chassis_RESET_Slow_FLag_Last = 0;
 	static float L_Total_End = 0.0f, R_Total_End = 0.0f;
-
+    //用于最小角度直接自起
+    // 1:腿摆角正常摆到机体后方
+    //-1:腿摆角摆到机体前方（强行起立）
+    static int8_t L_signed_Angle = 1;
+    static int8_t R_signed_Angle = 1;
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	//翻倒自起腿摆向和速度
@@ -168,16 +172,19 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 			float L_A0 = Caculate_Included_Angle(0.0f, Chassis_Control->Leg_Left.Total_Angle_Feedback);
 			float R_A0 = Caculate_Included_Angle(0.0f, Chassis_Control->Leg_Right.Total_Angle_Feedback);
 
+            //检测摆角
+            L_signed_Angle = L_A0>0.0f?1:-1;
+            R_signed_Angle = R_A0<0.0f?1:-1;
 			
-			//特殊区段，顺时针方向绕远
-			if(L_A0 <= 0.0f && L_A0 >= -90.0f)
-			{
-				L_Total_End = Chassis_Control->Leg_Left.Total_Angle_Feedback -(360.0f-Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f));
-			}
-			else//左腿目标 +90°:走最短弧;
-			{
-				L_Total_End = Chassis_Control->Leg_Left.Total_Angle_Feedback + Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f);
-			}
+			// //特殊区段，顺时针方向绕远
+			// if(L_A0 <= 0.0f && L_A0 >= -90.0f)
+			// {
+			// 	L_Total_End = Chassis_Control->Leg_Left.Total_Angle_Feedback -(360.0f-Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f));
+			// }
+			// else//左腿目标 +90°:走最短弧;
+			// {
+			// 	L_Total_End = Chassis_Control->Leg_Left.Total_Angle_Feedback + Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f);
+			// }
 			
 			if(R_A0 >= 0.0f && R_A0 <= 90.0f)
 			{
@@ -187,6 +194,9 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 			{
 				R_Total_End = Chassis_Control->Leg_Right.Total_Angle_Feedback + Caculate_Included_Angle(Chassis_Control->Leg_Right.Total_Angle_Feedback, -90.0f);
 			}
+
+			L_Total_End = Chassis_Control->Leg_Left.Total_Angle_Feedback  + Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback,  L_signed_Angle*( 90.0f));
+			R_Total_End = Chassis_Control->Leg_Right.Total_Angle_Feedback + Caculate_Included_Angle(Chassis_Control->Leg_Right.Total_Angle_Feedback, R_signed_Angle*(-90.0f));
 
 		}
 		else if(Chassis_Return == Chassis_RESET_Slow&&Chassis_RESET_Slow_FLag_Return == 3)
@@ -266,10 +276,10 @@ int8_t Chassis_Smooth_Restand_Fun(Chassis_Control_StructTypedef *Chassis_Control
 		&& fabsf(R_Total_End - Chassis_Control->Leg_Right.Total_Angle_Target) < 0.05f
 		&& fabsf(L_Angle_Err) < 5.0f
 		&& fabsf(R_Angle_Err) < 5.0f)
-        ||(Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f)<30&&Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f)>0.0f
-           &&Caculate_Included_Angle(Chassis_Control->Leg_Right.Total_Angle_Feedback, -90.0f)>-30&&Caculate_Included_Angle(Chassis_Control->Leg_Right.Total_Angle_Feedback, -90.0f)<0.0f ))
+        ||(Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f*L_signed_Angle)<30&&Caculate_Included_Angle(Chassis_Control->Leg_Left.Total_Angle_Feedback, 90.0f*L_signed_Angle)>0.0f
+           &&Caculate_Included_Angle(Chassis_Control->Leg_Right.Total_Angle_Feedback, -90.0f*R_signed_Angle)>-30&&Caculate_Included_Angle(Chassis_Control->Leg_Right.Total_Angle_Feedback, -90.0f*R_signed_Angle)<0.0f ))
 		{
-			Chassis_Return     = Chassis_RESET_Slow;
+			Chassis_Return = Chassis_RESET_Slow;
             Chassis_RESET_Slow_FLag_Return = 3;
 			Chassis_Control->Chassis_Control.Leg_Length_Target = Chassis_Control->Chassis_Control.Leg_Length_Feebback;
 		}

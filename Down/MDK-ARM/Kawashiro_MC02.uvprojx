@@ -609,6 +609,11 @@
               <FileType>1</FileType>
               <FilePath>..\User\Hardware\SuperCap_Driver.c</FilePath>
             </File>
+            <File>
+              <FileName>Tof_Driver.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\User\Hardware\Tof_Driver.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

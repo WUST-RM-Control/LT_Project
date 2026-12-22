@@ -22,8 +22,8 @@
 
 #define Chassis_JointMotor1_CAN					hfdcan1     //左腿车头电机
 #define Chassis_JointMotor2_CAN					hfdcan1     //左腿车尾电机
-#define Chassis_JointMotor3_CAN					hfdcan1     //右腿车头电机
-#define Chassis_JointMotor4_CAN					hfdcan2     //右腿车尾电机
+#define Chassis_JointMotor3_CAN					hfdcan2     //右腿车头电机
+#define Chassis_JointMotor4_CAN					hfdcan1     //右腿车尾电机
 #define Chassis_JointMotor1_Send_CAN_ID			0x02    //左腿车头电机
 #define Chassis_JointMotor1_Feedback_ID			0x12    //左腿车头电机
 #define Chassis_JointMotor2_Send_CAN_ID			0x01    //左腿车尾电机

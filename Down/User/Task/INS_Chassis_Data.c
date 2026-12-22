@@ -62,7 +62,7 @@ INS_Chassis_Data_StructTypedef INS_Chassis_Data;
  * @note   那属于标定矩阵(3x3 安装矩阵)的范畴, 当前底盘用不到。
  */
 #define INS_CHASSIS_MOUNT_ENABLE        (1)        // 1: 启用装配误差补偿, 0: 关闭
-#define INS_CHASSIS_MOUNT_PITCH_DEG     (+3.3660f)    // 车放平时 Pitch 的固定读数(度)
+#define INS_CHASSIS_MOUNT_PITCH_DEG     (2.58f)    // 车放平时 Pitch 的固定读数(度)*-1
 #define INS_CHASSIS_MOUNT_ROLL_DEG      (-1.5f)    // 车放平时 Roll  的固定读数(度)
 // #define INS_CHASSIS_MOUNT_YAW_DEG       (+0.0f)    // 车头对准基准时 Yaw 的固定读数(度)
 
